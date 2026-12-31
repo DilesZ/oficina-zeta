@@ -150,3 +150,24 @@ Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> 
 - **Protocolo**: `PROTOCOLO-AGENTICO.md` — piezas ≤~15 min, verificación
   mínima, publicar sin esperar al paquete, silencio de coordinador ≤10 min
   con aviso, escalado si una pieza pasa de ~20 min sin publicar.
+
+## Contador luminoso de tokens de Muse (2026-12-31)
+
+- Pedido por David: tokens semanales y promocionales (no caducan) en un
+  contador luminoso en la oficina. Panel en la UI (`ui.js`/`ui.css`,
+  clase `oz-tokens`) y pantalla en la pared del open space (`oficina.js`,
+  canvas emisivo en el tabique este): semanal con % libre/usado y fecha
+  de reinicio, promocionales con millones restantes y % usado, y fecha
+  de última actualización. Refresco en sitio sin parpadeo: solo se
+  repinta si cambian los valores (firma en `datos.js` incluye `tokens`).
+- **Fuente**: tabla `tokens_muse` en Neon (migración idempotente en
+  `api/_lib/db.js`), expuesta en `/api/estado` (campo `tokens`) y en
+  `GET /api/tokens`; escritura `POST /api/tokens` protegida con
+  `OFICINA_TOKEN`. Valores por defecto sembrados en código/`estado.json`
+  (31 dic 2026: semanal 100 % usado, reinicia 5 ene 08:14 CET;
+  promocionales 8.916 M restantes, 1 % usado) hasta la primera escritura.
+- **Límite honesto**: no hay API pública automática de tokens de Muse.
+  Zeta consulta el estado de la cuenta y actualiza con
+  `node actualizar-tokens.js <semanalUsadoPct> <reiniciaISO>
+  <promoMillones> <promoUsadoPct>` (token local `.secreto-token`, nunca
+  en el repo). La fecha mostrada dice cuándo se actualizó por última vez.

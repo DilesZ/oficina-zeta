@@ -21,6 +21,7 @@
 //   automático (también con false si el usuario se teletransporta a mano).
 
 import { cuentaAtras } from './cuenta-atras.js';
+import { normalizarTokens, fmtMillones, fmtFechaTokens } from './tokens.js';
 
 const SALAS = [
   { id: 'entrada', nombre: 'Entrada', icono: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><path d="M12.5 12h.01"/>' },
@@ -216,6 +217,44 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
   const saludDetalle = el('div', 'oz-salud-detalle');
   saludDetalle.hidden = true;
   topbar.append(btnSalud, saludDetalle);
+
+  /* ----- Contador luminoso de tokens de Muse ----- */
+  const cajaTokens = el('div', 'oz-tokens');
+  cajaTokens.setAttribute('aria-label', 'Tokens de Muse');
+  const tokTitulo = el('div', 'oz-tokens-titulo', '✦ TOKENS DE MUSE');
+  const tokSemanal = el('div', 'oz-tokens-fila');
+  const tokPromo = el('div', 'oz-tokens-fila');
+  const tokFecha = el('div', 'oz-tokens-fecha');
+  cajaTokens.append(tokTitulo, tokSemanal, tokPromo, tokFecha);
+  topbar.append(cajaTokens);
+  let tokensFirma = '';
+  function pintarTokens() {
+    const t = normalizarTokens(datos.tokens);
+    const firma = JSON.stringify(t);
+    if (firma === tokensFirma) return; // sin parpadeo en refresco
+    tokensFirma = firma;
+    const resta = Math.max(0, 100 - t.semanalUsadoPct);
+    tokSemanal.replaceChildren(
+      el('span', 'oz-tokens-etiqueta', 'Semanal'),
+      el('span', 'oz-tokens-cifra' + (resta === 0 ? ' oz-tokens-agotado' : ''),
+        resta + ' % libre'),
+      el('span', 'oz-tokens-nota',
+        t.semanalUsadoPct + ' % usado · reinicia ' + fmtFechaTokens(t.semanalReinicia)));
+    const barra = el('span', 'oz-tokens-barra');
+    const relleno = el('span', 'oz-tokens-relleno');
+    relleno.style.width = resta + '%';
+    barra.append(relleno);
+    tokSemanal.append(barra);
+    tokPromo.replaceChildren(
+      el('span', 'oz-tokens-etiqueta', 'Promocionales'),
+      el('span', 'oz-tokens-cifra oz-tokens-promo',
+        fmtMillones(t.promoRestantesMillones) + ' M'),
+      el('span', 'oz-tokens-nota',
+        'restantes · ' + t.promoUsadoPct + ' % usado · no caducan'));
+    tokFecha.textContent = 'Actualizado el ' + fmtFechaTokens(t.actualizado) +
+      ' · sin API automática, lo actualiza Zeta';
+  }
+  pintarTokens();
 
   // Foto de salud derivada: campos raíz si la API los da; si no, de agentes.
   function resumenSalud() {
@@ -858,6 +897,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
     if (nuevo.nota) notaEl.textContent = nuevo.nota;
     if (agentesCambiaron) pintarAgentes();
     pintarSalud();
+    pintarTokens();
     if (fichaActual && !backdrop.hidden) {
       const lista = fichaActual.tipo === 'agente' ? agentesNuevos : (nuevo.proyectos || []);
       const fresco = lista.find((x) => x.id === fichaActual.id);

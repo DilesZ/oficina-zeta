@@ -9,6 +9,7 @@
 // registran trabajo publicado/avisos sin pisar la asignación en curso.
 const foto = require('../estado.json');
 const { getSql, asegurarColumnas } = require('./_lib/db');
+const { DEFECTO: TOKENS_DEFECTO } = require('./tokens');
 
 const SIN_LATIDO_MS = 10 * 60 * 1000;
 const REVISION_ETA_MS = 15 * 60 * 1000;
@@ -18,7 +19,7 @@ module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   const sql = getSql();
   if (!sql) {
-    return res.status(200).send(JSON.stringify({ ...foto, fuente: 'foto-estado.json' }));
+    return res.status(200).send(JSON.stringify({ ...foto, tokens: foto.tokens || TOKENS_DEFECTO, fuente: 'foto-estado.json' }));
   }
   try {
     await asegurarColumnas(sql);
@@ -49,6 +50,16 @@ module.exports = async (req, res) => {
       select id, nombre, descripcion, estado, ultima_actividad as "ultimaActividad",
              siguiente_paso as "siguientePaso", url, color, diagrama
       from proyectos order by nombre`;
+    const tok = await sql`select semanal_usado_pct, semanal_reinicia,
+      promo_restantes_millones, promo_usado_pct, actualizado
+      from tokens_muse where id = 1`;
+    const tokens = tok.length ? {
+      semanalUsadoPct: Number(tok[0].semanal_usado_pct),
+      semanalReinicia: new Date(tok[0].semanal_reinicia).toISOString(),
+      promoRestantesMillones: Number(tok[0].promo_restantes_millones),
+      promoUsadoPct: Number(tok[0].promo_usado_pct),
+      actualizado: new Date(tok[0].actualizado).toISOString(),
+    } : TOKENS_DEFECTO;
     const piezas = await sql`
       select agente_id as "agenteId", proyecto_id as proyecto, tarea, enlace, ts
       from eventos where tipo = 'pieza' order by ts desc limit 10`;
@@ -120,8 +131,9 @@ module.exports = async (req, res) => {
       agentes: lista,
       proyectos,
       salud,
+      tokens,
     }));
   } catch (e) {
-    return res.status(200).send(JSON.stringify({ ...foto, fuente: 'foto-error-bbdd' }));
+    return res.status(200).send(JSON.stringify({ ...foto, tokens: foto.tokens || TOKENS_DEFECTO, fuente: 'foto-error-bbdd' }));
   }
 };

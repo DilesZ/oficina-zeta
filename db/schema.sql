@@ -78,3 +78,12 @@ create table if not exists intentos (
   n int not null default 0,
   ventana timestamptz not null default now()
 );
+
+-- Tokens de Muse (contador luminoso; sin API pública, actualiza Zeta)
+create table if not exists tokens_muse (
+  id int primary key check (id = 1),
+  semanal_usado_pct numeric not null,
+  semanal_reinicia timestamptz not null,
+  promo_restantes_millones numeric not null,
+  promo_usado_pct numeric not null,
+  actualizado timestamptz not null default now());

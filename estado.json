@@ -360,5 +360,12 @@
       "ultimaActividad": "2026-12-24/25: SellerPack 1.5.0 local con QA de regresión completa en Blender 5.2.6",
       "url": null
     }
-  ]
+  ],
+  "tokens": {
+    "semanalUsadoPct": 100,
+    "semanalReinicia": "2027-01-05T08:14:00+01:00",
+    "promoRestantesMillones": 8916,
+    "promoUsadoPct": 1,
+    "actualizado": "2026-12-31T17:48:00+01:00"
+  }
 }

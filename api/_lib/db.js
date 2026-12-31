@@ -17,6 +17,13 @@ function asegurarColumnas(sql) {
     migracion = (async () => {
       await sql`alter table eventos add column if not exists eta_minutos int`;
       await sql`alter table eventos add column if not exists termina_en timestamptz`;
+      await sql`create table if not exists tokens_muse (
+        id int primary key check (id = 1),
+        semanal_usado_pct numeric not null,
+        semanal_reinicia timestamptz not null,
+        promo_restantes_millones numeric not null,
+        promo_usado_pct numeric not null,
+        actualizado timestamptz not null default now())`;
       // Tipos 'pieza'/'aviso' (registro de piezas publicadas y avisos de
       // coordinador): relaja el check de tipo si aún es el antiguo.
       await sql`do $$ declare c record; begin

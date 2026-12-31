@@ -42,7 +42,7 @@ export async function cargarEstado() {
   throw new Error('No se pudo cargar el estado ni de /api/estado ni de estado.json');
 }
 
-const firma = estado => JSON.stringify([estado.agentes, estado.proyectos]);
+const firma = estado => JSON.stringify([estado.agentes, estado.proyectos, estado.tokens]);
 
 // Polling en segundo plano: avisa solo si agentes/proyectos cambiaron.
 // Si la API tarda o falla, se mantiene lo pintado y se reintenta.

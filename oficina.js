@@ -12,6 +12,7 @@
 // onSeleccion(tipo, datos): tipo 'agente'|'proyecto', datos = objeto original de estado.
 import * as THREE from './lib/three.module.min.js';
 import { cuentaAtras } from './cuenta-atras.js';
+import { normalizarTokens, fmtMillones, fmtFechaTokens } from './tokens.js';
 
 const PALETA = ['#e11d48', '#7c3aed', '#0891b2', '#059669', '#d97706', '#2563eb', '#db2777', '#65a30d',
   '#0d9488', '#9333ea', '#ea580c', '#0284c7', '#dc2626', '#16a34a', '#ca8a04', '#4f46e5'];
@@ -153,6 +154,48 @@ function texturaPoster(i) {
   x.fillStyle = fondos[0]; x.beginPath(); x.arc(152, 108, 54, 0, 7); x.fill();
   x.fillStyle = '#fff'; x.font = '900 44px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText(fondos[2], 128, 292); x.textAlign = 'left';
   return textura(c);
+}
+
+// Pantalla luminosa de tokens de Muse en la pared del open space.
+function dibujarTokens(p, tokens) {
+  const t = normalizarTokens(tokens), x = p.ctx;
+  const resta = Math.max(0, 100 - t.semanalUsadoPct);
+  x.fillStyle = '#0b1026'; x.fillRect(0, 0, 1024, 480);
+  const g = x.createRadialGradient(512, 200, 60, 512, 240, 620);
+  g.addColorStop(0, 'rgba(124,58,237,.5)'); g.addColorStop(1, 'rgba(124,58,237,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 1024, 480);
+  x.strokeStyle = 'rgba(167,139,250,.8)'; x.lineWidth = 5;
+  redondeado(x, 14, 14, 996, 452, 30); x.stroke();
+  x.textAlign = 'center';
+  x.shadowColor = 'rgba(167,139,250,.95)'; x.shadowBlur = 24;
+  x.fillStyle = '#c4b5fd'; x.font = '800 44px system-ui,sans-serif';
+  x.fillText('✦ TOKENS DE MUSE ✦', 512, 78);
+  x.shadowBlur = 0;
+  x.fillStyle = '#e2e8f0'; x.font = '700 34px system-ui,sans-serif';
+  x.fillText('Semanal gratuito', 512, 142);
+  x.shadowColor = resta === 0 ? 'rgba(248,113,113,.95)' : 'rgba(45,212,191,.95)';
+  x.shadowBlur = 34;
+  x.fillStyle = resta === 0 ? '#f87171' : '#5eead4';
+  x.font = '900 96px ui-monospace,monospace';
+  x.fillText(resta + ' % libre', 512, 238);
+  x.shadowBlur = 0;
+  x.fillStyle = '#a5b4fc'; x.font = '600 30px system-ui,sans-serif';
+  x.fillText(t.semanalUsadoPct + ' % usado · reinicia ' + fmtFechaTokens(t.semanalReinicia), 512, 286);
+  x.fillStyle = 'rgba(148,163,184,.3)'; redondeado(x, 162, 306, 700, 20, 10); x.fill();
+  if (resta > 0) { x.fillStyle = '#2dd4bf'; redondeado(x, 162, 306, Math.max(20, 700 * resta / 100), 20, 10); x.fill(); }
+  x.fillStyle = '#e2e8f0'; x.font = '700 34px system-ui,sans-serif';
+  x.fillText('Promocionales · no caducan', 512, 386);
+  x.shadowColor = 'rgba(251,191,36,.95)'; x.shadowBlur = 34;
+  x.fillStyle = '#fbbf24'; x.font = '900 74px ui-monospace,monospace';
+  x.fillText(fmtMillones(t.promoRestantesMillones) + ' M restantes', 512, 458 - 24);
+  x.shadowBlur = 0; x.textAlign = 'left';
+  p.tex.needsUpdate = true;
+}
+function crearPantallaTokens(tokens) {
+  const [c, ctx] = lienzo(1024, 480);
+  const p = { c, ctx, tex: textura(c), firma: JSON.stringify(normalizarTokens(tokens)) };
+  dibujarTokens(p, tokens);
+  return p;
 }
 const COLOR_CUENTA = { normal: '#34d399', urgente: '#fbbf24', vencido: '#f87171' };
 function dibujarNombre(info, agente) {
@@ -414,6 +457,14 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   letrero('REUNIONES', '#f9a8d4', 1.88, 2.95, 3.7, -Math.PI / 2);
   letrero('CAFÉ', '#fbbf24', -10.9, 2.95, -9.85, 0);
   letrero('OFICINA ZETA', '#a78bfa', -5, 2.7, 9.86, Math.PI);
+  // pantalla luminosa de tokens en el tabique este del open space
+  const pantallaTokens = crearPantallaTokens(estado.tokens);
+  const marcoTokens = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.95, 0.08),
+    new THREE.MeshStandardMaterial({ color: '#1e1b3a', roughness: 0.4 }));
+  marcoTokens.position.set(1.86, 1.95, 7.1); marcoTokens.rotation.y = -Math.PI / 2; scene.add(marcoTokens);
+  const panelTokens = new THREE.Mesh(new THREE.PlaneGeometry(3.72, 1.74),
+    new THREE.MeshBasicMaterial({ map: pantallaTokens.tex, toneMapped: false }));
+  panelTokens.position.set(1.8, 1.95, 7.1); panelTokens.rotation.y = -Math.PI / 2; scene.add(panelTokens);
 
   // ----- lámparas colgantes -----
   const lampara = (x, z) => {
@@ -1397,6 +1448,13 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   // Refresco en sitio: aplica solo lo que cambió, sin reconstruir la escena.
   function actualizarEstado(nuevo) {
     if (!nuevo || destruido) return;
+    if (nuevo.tokens) {
+      const firma = JSON.stringify(normalizarTokens(nuevo.tokens));
+      if (firma !== pantallaTokens.firma) {
+        pantallaTokens.firma = firma;
+        dibujarTokens(pantallaTokens, nuevo.tokens);
+      }
+    }
     if (Array.isArray(nuevo.proyectos) && nuevo.proyectos.length) {
       proyectosDatos = nuevo.proyectos;
       for (const piz of pizarrasVivas) {
