@@ -1,7 +1,9 @@
 // POST /api/eventos — protegido con clave secreta en variable de entorno
 // OFICINA_TOKEN (cabecera x-oficina-token). Nada de secretos en el repo.
-// Cuerpo: {tipo, agenteId, proyectoId, estado, tarea, progreso, enlace}
-const { getSql } = require('./_lib/db');
+// Cuerpo: {tipo, agenteId, proyectoId, estado, tarea, progreso, enlace,
+//          etaMinutos?, terminaEn?} — estimación declarada por el agente
+//          de cuándo termina su tarea actual (cuenta atrás en la oficina).
+const { getSql, asegurarColumnas } = require('./_lib/db');
 
 const TIPOS = ['latido', 'tarea', 'progreso', 'fin'];
 const ESTADOS = ['trabajando', 'reunion', 'descanso'];
@@ -26,8 +28,24 @@ module.exports = async (req, res) => {
   const progreso = Number.isFinite(b.progreso)
     ? Math.max(0, Math.min(100, Math.round(b.progreso))) : null;
   const enlace = b.enlace && /^https:\/\//.test(b.enlace) ? String(b.enlace).slice(0, 500) : null;
+  // Estimación de fin de tarea: terminaEn (ISO) manda; si no, etaMinutos
+  // desde ahora. Un evento 'fin' limpia la cuenta atrás.
+  let etaMinutos = Number.isFinite(b.etaMinutos)
+    ? Math.max(1, Math.min(10080, Math.round(b.etaMinutos))) : null;
+  let terminaEn = null;
+  if (b.terminaEn) {
+    const t = new Date(b.terminaEn).getTime();
+    if (Number.isFinite(t) && t > Date.now() - 3600e3 && t < Date.now() + 7 * 24 * 3600e3) {
+      terminaEn = new Date(t).toISOString();
+      etaMinutos = Math.max(1, Math.round((t - Date.now()) / 60000));
+    }
+  } else if (etaMinutos) {
+    terminaEn = new Date(Date.now() + etaMinutos * 60000).toISOString();
+  }
+  if (tipo === 'fin') { etaMinutos = null; terminaEn = null; }
 
   try {
+    await asegurarColumnas(sql);
     // Alta perezosa del agente/proyecto si aún no existen en el catálogo.
     await sql`insert into agentes (id, nombre, rol, color, mesa)
               values (${b.agenteId}, ${b.nombre || b.agenteId}, ${b.rol || 'Agente'},
@@ -39,10 +57,11 @@ module.exports = async (req, res) => {
                 on conflict (id) do nothing`;
     }
     const filas = await sql`
-      insert into eventos (tipo, agente_id, proyecto_id, estado, tarea, progreso, enlace)
-      values (${tipo}, ${b.agenteId}, ${b.proyectoId || null}, ${estado}, ${tarea}, ${progreso}, ${enlace})
-      returning id, ts`;
-    return res.status(201).json({ ok: true, id: filas[0].id, ts: filas[0].ts });
+      insert into eventos (tipo, agente_id, proyecto_id, estado, tarea, progreso, enlace, eta_minutos, termina_en)
+      values (${tipo}, ${b.agenteId}, ${b.proyectoId || null}, ${estado}, ${tarea}, ${progreso}, ${enlace}, ${etaMinutos}, ${terminaEn})
+      returning id, ts, termina_en`;
+    return res.status(201).json({ ok: true, id: filas[0].id, ts: filas[0].ts,
+      terminaEn: filas[0].termina_en ? new Date(filas[0].termina_en).toISOString() : null });
   } catch (e) {
     return res.status(500).json({ ok: false, error: 'error de BBDD' });
   }

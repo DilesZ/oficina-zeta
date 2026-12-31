@@ -26,6 +26,11 @@ create table if not exists eventos (
   estado text not null default 'trabajando' check (estado in ('trabajando','reunion','descanso')),
   tarea text not null default '',
   progreso int check (progreso between 0 and 100),
-  enlace text
+  enlace text,
+  eta_minutos int,
+  termina_en timestamptz
 );
+-- Para bases ya creadas (la API también lo aplica al primer uso):
+alter table eventos add column if not exists eta_minutos int;
+alter table eventos add column if not exists termina_en timestamptz;
 create index if not exists eventos_agente_ts on eventos (agente_id, ts desc);

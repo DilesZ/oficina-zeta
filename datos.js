@@ -5,7 +5,9 @@
 //
 // Contrato de eventos (POST /api/eventos):
 // { tipo:'latido'|'tarea'|'progreso'|'fin', agenteId, proyectoId, estado,
-//   tarea, progreso:0-100, enlace, ts:ISO }
+//   tarea, progreso:0-100, enlace, etaMinutos?, terminaEn?, ts:ISO }
+// etaMinutos/terminaEn: estimación declarada de fin de la tarea actual;
+// /api/estado la devuelve por agente con tareaDesde para la cuenta atrás.
 // GET /api/estado devuelve { actualizado, nota, agentes:[...], proyectos:[...] }
 
 const FUENTES = ['/api/estado', 'estado.json'];

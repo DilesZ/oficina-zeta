@@ -15,6 +15,8 @@
 // - onPaseo(activo: boolean): se llama al activar/desactivar el paseo
 //   automático (también con false si el usuario se teletransporta a mano).
 
+import { cuentaAtras } from './cuenta-atras.js';
+
 const SALAS = [
   { id: 'entrada', nombre: 'Entrada', icono: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><path d="M12.5 12h.01"/>' },
   { id: 'open-space', nombre: 'Open space', icono: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/>' },
@@ -224,6 +226,14 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
 
   const listaAgentes = el('ul', 'oz-agents-list');
   const cuentaAgentes = btnAgentes.querySelector('.oz-agents-count');
+  function elementoCuenta(agente, claseExtra) {
+    const cuenta = cuentaAtras(agente);
+    if (!cuenta) return null;
+    const span = el('span', 'oz-cuenta oz-cuenta-' + cuenta.clase + (claseExtra ? ' ' + claseExtra : ''), cuenta.texto);
+    span.dataset.cuentaId = agente.id;
+    span.title = 'Estimación declarada por el agente de cuándo termina su tarea actual';
+    return span;
+  }
   function pintarAgentes() {
   listaAgentes.replaceChildren();
   if (cuentaAgentes) cuentaAgentes.textContent = String(agentes.length);
@@ -248,6 +258,8 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
     const meta = [agente.rol, agente.proyecto].filter(Boolean).join(' · ');
     if (meta) info.append(el('span', 'oz-agent-meta', meta));
     if (agente.tarea) info.append(el('span', 'oz-agent-task', agente.tarea));
+    const cuentaEl = elementoCuenta(agente);
+    if (cuentaEl) info.append(cuentaEl);
 
     btn.append(avatar, info);
     btn.addEventListener('click', () => abrirFicha('agente', agente));
@@ -347,9 +359,22 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
       fichaContenido.append(cabecera);
       if (d.estado) fichaContenido.append(el('span', 'oz-estado-chip', d.estado));
       const filas = el('dl', 'oz-ficha-rows');
-      [fila('Rol', d.rol), fila('Proyecto', d.proyecto), fila('Tarea actual', d.tarea)]
+      [fila('Rol', d.rol), fila('Proyecto', d.proyecto), fila('Tarea actual', d.tarea),
+       fila('En esta tarea desde', formatearFecha(d.tareaDesde))]
         .filter(Boolean)
         .forEach((f) => filas.append(f));
+      const cuentaEl = elementoCuenta(d, 'oz-cuenta-ficha');
+      if (cuentaEl) {
+        const div = el('div', 'oz-ficha-row');
+        const dd = el('dd');
+        dd.append(cuentaEl, el('span', 'oz-cuenta-nota',
+          ' estimación declarada por el agente, no una promesa'));
+        div.append(el('dt', null, 'Tiempo estimado restante'), dd);
+        filas.append(div);
+      } else if (d.estado === 'trabajando') {
+        const f = fila('Tiempo estimado restante', 'Sin estimación declarada');
+        if (f) filas.append(f);
+      }
       if (filas.children.length) fichaContenido.append(filas);
     } else {
       fichaContenido.append(el('p', 'oz-ficha-kicker', 'Proyecto'));
@@ -405,6 +430,21 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
 
   contenedor.append(raiz);
 
+  // Cuenta atrás en cliente: cada segundo se actualizan solo los textos,
+  // sin repintar lista ni ficha y sin tocar la escena.
+  const temporizadorCuenta = setInterval(() => {
+    if (document.hidden) return;
+    raiz.querySelectorAll('[data-cuenta-id]').forEach((nodo) => {
+      const agente = agentes.find((a) => a.id === nodo.dataset.cuentaId);
+      const cuenta = agente ? cuentaAtras(agente) : null;
+      if (!cuenta) { nodo.remove(); return; }
+      if (nodo.textContent !== cuenta.texto) nodo.textContent = cuenta.texto;
+      const clase = 'oz-cuenta oz-cuenta-' + cuenta.clase +
+        (nodo.classList.contains('oz-cuenta-ficha') ? ' oz-cuenta-ficha' : '');
+      if (nodo.className !== clase) nodo.className = clase;
+    });
+  }, 1000);
+
   // Refresco en sitio: fecha, nota y lista solo si cambiaron; ficha abierta al día.
   function actualizarEstado(nuevo) {
     if (!nuevo) return;
@@ -429,6 +469,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
     actualizarEstado,
     // Extra opcional: retira la UI y sus escuchas si se remonta la escena.
     destruir() {
+      clearInterval(temporizadorCuenta);
       document.removeEventListener('keydown', alTeclar);
       raiz.remove();
     },

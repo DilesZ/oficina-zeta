@@ -38,6 +38,8 @@ Oficina Zeta (polling 5 s; mañana SSE/WebSocket si hiciera falta)
   "estado": "trabajando | reunion | descanso",
   "tarea": "Zonas 3D de Conocimiento del Medio e Inglés",
   "progreso": 65,
+  "etaMinutos": 40,          // estimación declarada: minutos que quedan
+                             // (o "terminaEn": ISO; manda terminaEn)
   "enlace": "https://reino-del-saber.vercel.app/3d/",
   "ts": "2026-12-31T03:40:00+01:00"
 }
@@ -47,6 +49,18 @@ Reglas: `agenteId`/`proyectoId` estables; latido cada 1–5 min mientras la
 sesión vive; si un agente deja de latir >10 min, la API lo marca `descanso`
 y su mesa se apaga en la oficina. `progreso` es estimación del propio
 agente, no una medida objetiva.
+
+**Cuenta atrás por agente** (2026-12-31): el evento puede declarar
+`etaMinutos` o `terminaEn`; se persiste en `eventos.eta_minutos` /
+`eventos.termina_en` (migración idempotente `ADD COLUMN IF NOT EXISTS` en
+`api/_lib/db.js`, al primer uso) y `/api/estado` lo expone por agente junto
+a `tareaDesde` y `ultimoTipo`. La oficina la pinta sobre el agente, en su
+PC, en la lista y en la ficha (`cuenta-atras.js`), bajando cada segundo en
+cliente sin recargar: `⏳ mm:ss est.` (o `h:mm h`), ámbar en el último
+minuto y `+mm:ss · revisando estimación` si se pasa. Sin estimación, en
+descanso, al 100 % o tras un evento `fin` no hay cuenta atrás. Es la
+estimación que declara el agente, etiquetada como tal; no una promesa.
+Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> trabajando <etaMinutos>`.
 
 ## Estado de implementación
 

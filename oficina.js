@@ -4,6 +4,7 @@
 //          proyectos:[{id,nombre,color,diagrama:[{etiqueta,valor}]}]}
 // onSeleccion(tipo, datos): tipo 'agente'|'proyecto', datos = objeto original de estado.
 import * as THREE from './lib/three.module.min.js';
+import { cuentaAtras } from './cuenta-atras.js';
 
 const PALETA = ['#e11d48', '#7c3aed', '#0891b2', '#059669', '#d97706', '#2563eb', '#db2777', '#65a30d'];
 const COLOR_ESTADO = { trabajando: '#22c55e', reunion: '#f59e0b', descanso: '#38bdf8' };
@@ -80,7 +81,11 @@ function dibujarPantalla(p) {
     for (let j = 0; j < trozos && px < 300; j++) { const w = 22 + rnd() * 58; x.fillStyle = colores[Math.floor(rnd() * colores.length)]; redondeado(x, px, y - 4, Math.min(w, 308 - px), 7, 3); x.fill(); px += w + 10; }
   }
   if (p.cursor) { x.fillStyle = '#f8fafc'; x.fillRect(72 + lineas[p.desfase % lineas.length] * 16, 44 + 10 * 14 - 5, 7, 11); }
-  x.fillStyle = agente.color || '#7c3aed'; x.fillRect(0, 192, 320, 8);
+  x.fillStyle = agente.color || '#7c3aed'; x.fillRect(0, 178, 320, 22);
+  const cuenta = cuentaAtras(agente);
+  x.fillStyle = '#fff'; x.font = '700 13px ui-monospace,monospace'; x.textAlign = 'center';
+  x.fillText(cuenta ? cuenta.texto + ' para terminar la tarea' : recorta(agente.tarea || '', 42), 160, 193);
+  x.textAlign = 'left';
   p.tex.needsUpdate = true;
 }
 function crearPantalla(agente, proyecto) {
@@ -139,15 +144,33 @@ function texturaPoster(i) {
   x.fillStyle = '#fff'; x.font = '900 44px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText(fondos[2], 128, 292); x.textAlign = 'left';
   return textura(c);
 }
-function texturaNombre(agente) {
-  const [c, x] = lienzo(320, 84);
-  x.fillStyle = 'rgba(24,20,38,.82)'; redondeado(x, 34, 8, 252, 56, 28); x.fill();
+const COLOR_CUENTA = { normal: '#34d399', urgente: '#fbbf24', vencido: '#f87171' };
+function dibujarNombre(info, agente) {
+  const x = info.ctx; x.clearRect(0, 0, 320, 128);
+  x.fillStyle = 'rgba(24,20,38,.82)'; redondeado(x, 34, 6, 252, 52, 26); x.fill();
   x.fillStyle = COLOR_ESTADO[agente.estado] || agente.color || '#22c55e';
-  x.beginPath(); x.arc(66, 36, 10, 0, 7); x.fill();
-  x.fillStyle = '#fff'; x.font = '700 30px system-ui,sans-serif'; x.textAlign = 'center';
-  x.fillText(recorta(agente.nombre, 14), 178, 47); x.textAlign = 'left';
-  x.fillStyle = 'rgba(24,20,38,.82)'; x.beginPath(); x.moveTo(148, 62); x.lineTo(172, 62); x.lineTo(160, 80); x.closePath(); x.fill();
-  return textura(c);
+  x.beginPath(); x.arc(66, 32, 10, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.font = '700 29px system-ui,sans-serif'; x.textAlign = 'center';
+  x.fillText(recorta(agente.nombre, 14), 178, 42);
+  const cuenta = cuentaAtras(agente);
+  if (cuenta) {
+    x.fillStyle = 'rgba(24,20,38,.88)'; redondeado(x, 62, 64, 196, 38, 19); x.fill();
+    x.strokeStyle = COLOR_CUENTA[cuenta.clase]; x.lineWidth = 2.5;
+    redondeado(x, 62, 64, 196, 38, 19); x.stroke();
+    x.fillStyle = COLOR_CUENTA[cuenta.clase]; x.font = '800 23px ui-monospace,monospace';
+    x.fillText(cuenta.texto, 160, 90);
+  }
+  x.fillStyle = 'rgba(24,20,38,.82)'; x.beginPath();
+  x.moveTo(148, cuenta ? 102 : 56); x.lineTo(172, cuenta ? 102 : 56); x.lineTo(160, cuenta ? 122 : 76);
+  x.closePath(); x.fill();
+  x.textAlign = 'left'; info.tex.needsUpdate = true;
+  return cuenta ? cuenta.texto : '';
+}
+function crearNombre(agente) {
+  const [c, ctx] = lienzo(320, 128);
+  const info = { c, ctx, tex: textura(c) };
+  info.cuentaTexto = dibujarNombre(info, agente);
+  return info;
 }
 function dibujarBurbuja(b, texto) {
   const x = b.ctx; x.clearRect(0, 0, 384, 128);
@@ -605,8 +628,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     };
     const piernaL = hacerPierna(-1), piernaR = hacerPierna(1);
     // nombre flotante + burbuja
-    const nombre = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaNombre(datos), transparent: true, depthWrite: false }));
-    nombre.scale.set(1.05, 0.275, 1); nombre.position.y = 1.92; grupo.add(nombre);
+    const nombreInfo = crearNombre(datos);
+    const nombre = new THREE.Sprite(new THREE.SpriteMaterial({ map: nombreInfo.tex, transparent: true, depthWrite: false }));
+    nombre.scale.set(1.05, 0.42, 1); nombre.position.y = 2.0; grupo.add(nombre);
     const [bc, bctx] = lienzo(384, 128);
     const burbujaInfo = { ctx: bctx, tex: textura(bc) };
     const burbuja = new THREE.Sprite(new THREE.SpriteMaterial({ map: burbujaInfo.tex, transparent: true, depthWrite: false, opacity: 0 }));
@@ -614,7 +638,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     grupo.traverse(o => { if (o.isMesh) { o.userData.seleccion = { tipo: 'agente', datos }; clicables.push(o); } });
     scene.add(grupo);
     return {
-      datos, mesa, grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, nombre, burbuja, burbujaInfo, insignia,
+      datos, mesa, grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, nombre, nombreInfo, burbuja, burbujaInfo, insignia,
       fase: i * 1.7, pose: 0, // 0 sentado, 1 de pie
       estadoAnim: 'sentado', ruta: [], indiceRuta: 0, espera: 0, destinoYaw: 0,
       burbujaHasta: 0, proximaBurbuja: 3 + i * 2.3, velocidad: 1.55,
@@ -872,13 +896,22 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     ag.piernaL.rotation.x = lerp(1.32, paso * 0.55, p);
     ag.piernaR.rotation.x = lerp(1.32, -paso * 0.55, p);
     for (const pierna of [ag.piernaL, ag.piernaR]) pierna.position.y = lerp(0.6, 0.98, p);
-    ag.nombre.position.y = lerp(1.92, 2.34, p);
-    ag.burbuja.position.y = lerp(2.34, 2.76, p);
+    ag.nombre.position.y = lerp(2.0, 2.42, p);
+    ag.burbuja.position.y = lerp(2.48, 2.9, p);
     // burbujas ocasionales
     if (t > ag.proximaBurbuja && tecleando) {
-      const texto = Math.random() < 0.55 ? recorta(ag.datos.tarea, 46) : FRASES[Math.floor(Math.random() * FRASES.length)];
+      const cuentaB = cuentaAtras(ag.datos);
+      const texto = Math.random() < 0.55
+        ? recorta(ag.datos.tarea, cuentaB ? 30 : 46) + (cuentaB ? ' · ' + cuentaB.texto : '')
+        : FRASES[Math.floor(Math.random() * FRASES.length)];
       mostrarBurbuja(ag, texto, t);
       ag.proximaBurbuja = t + 11 + Math.random() * 16;
+    }
+    // cuenta atrás: se redibuja la pastilla solo si cambió el texto
+    const cuenta = cuentaAtras(ag.datos);
+    const cuentaTexto = cuenta ? cuenta.texto : '';
+    if (cuentaTexto !== ag.nombreInfo.cuentaTexto) {
+      ag.nombreInfo.cuentaTexto = dibujarNombre(ag.nombreInfo, ag.datos);
     }
     const objetivoOpacidad = t < ag.burbujaHasta ? 1 : 0;
     const mat = ag.burbuja.material;
@@ -1016,11 +1049,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         const nombreCambio = datos.nombre !== ag.datos.nombre || datos.estado !== ag.datos.estado || datos.color !== ag.datos.color;
         Object.assign(ag.datos, datos);
         ag.insignia.material.color.set(COLOR_ESTADO[datos.estado] || datos.color || '#22c55e');
-        if (nombreCambio) {
-          const vieja = ag.nombre.material.map;
-          ag.nombre.material.map = texturaNombre(ag.datos);
-          ag.nombre.material.needsUpdate = true;
-          if (vieja) vieja.dispose();
+        if (nombreCambio || datos.terminaEn !== undefined) {
+          ag.nombreInfo.cuentaTexto = dibujarNombre(ag.nombreInfo, ag.datos);
         }
         const pantalla = pantallas[i];
         if (pantalla) { pantalla.agente = ag.datos; pantalla.proyecto = proyectoPorId(datos.proyecto); dibujarPantalla(pantalla); }

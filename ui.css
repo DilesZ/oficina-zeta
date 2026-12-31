@@ -832,3 +832,22 @@
   .oz-topbar { max-width: 78vw; }
   .oz-topbar .oz-nota, .oz-topbar .oz-aviso-texto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Cuenta atrás estimada por agente */
+.oz-cuenta {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+}
+.oz-cuenta-urgente { color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+.oz-cuenta-vencido { color: #f87171; background: rgba(248, 113, 113, 0.14); }
+.oz-cuenta-ficha { margin-top: 0; font-size: 15px; }
+.oz-cuenta-nota { color: var(--oz-faint); font-size: 12.5px; }

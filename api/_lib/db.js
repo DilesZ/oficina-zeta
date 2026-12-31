@@ -9,4 +9,16 @@ function getSql() {
   }
   return sql;
 }
-module.exports = { getSql };
+// Migración idempotente de la cuenta atrás: columnas de estimación en
+// eventos. Se ejecuta una vez por instancia, al primer uso de la API.
+let migracion = null;
+function asegurarColumnas(sql) {
+  if (!migracion) {
+    migracion = (async () => {
+      await sql`alter table eventos add column if not exists eta_minutos int`;
+      await sql`alter table eventos add column if not exists termina_en timestamptz`;
+    })().catch(e => { migracion = null; throw e; });
+  }
+  return migracion;
+}
+module.exports = { getSql, asegurarColumnas };
