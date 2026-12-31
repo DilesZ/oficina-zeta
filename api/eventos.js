@@ -9,7 +9,7 @@
 // toca el catálogo y no se inserta evento: no pisa la tarea en curso.
 const { getSql, asegurarColumnas } = require('./_lib/db');
 
-const TIPOS = ['latido', 'tarea', 'progreso', 'fin'];
+const TIPOS = ['latido', 'tarea', 'progreso', 'fin', 'pieza', 'aviso'];
 const ESTADOS = ['trabajando', 'reunion', 'descanso'];
 
 module.exports = async (req, res) => {
@@ -50,6 +50,24 @@ module.exports = async (req, res) => {
 
   try {
     await asegurarColumnas(sql);
+    // Latido honesto: si no declara tarea/proyecto, hereda la última
+    // asignación real del agente. Nunca inventa ni pisa proyecto/tarea/ETA
+    // (el fallo de hoy: latidos fijos reasignaban a todos a Reino).
+    let proyectoId = b.proyectoId || null;
+    let tareaFinal = tarea, estadoFinal = estado, progresoFinal = progreso;
+    let etaFinal = etaMinutos, terminaFinal = terminaEn, enlaceFinal = enlace;
+    if (tipo === 'latido' && !tarea && !proyectoId) {
+      const prev = await sql`select proyecto_id, estado, tarea, progreso, enlace, eta_minutos, termina_en
+        from eventos where agente_id = ${b.agenteId} and tipo not in ('pieza','aviso')
+        order by ts desc limit 1`;
+      if (prev.length) {
+        proyectoId = prev[0].proyecto_id; tareaFinal = prev[0].tarea || '';
+        estadoFinal = prev[0].estado || estadoFinal; progresoFinal = prev[0].progreso;
+        enlaceFinal = prev[0].enlace; etaFinal = prev[0].eta_minutos;
+        terminaFinal = prev[0].termina_en ? new Date(prev[0].termina_en).toISOString() : null;
+      }
+    }
+    if (tipo === 'pieza' && progresoFinal === null) progresoFinal = 100;
     // Alta perezosa del agente/proyecto si aún no existen en el catálogo;
     // si el evento declara nombre/rol/color/mesa, el catálogo se actualiza
     // solo en esos campos (los no declarados quedan como estaban).
@@ -66,14 +84,14 @@ module.exports = async (req, res) => {
                 color = coalesce(${color}, agentes.color),
                 mesa = coalesce(${mesa}, agentes.mesa)`;
     if (b.soloCatalogo) return res.status(200).json({ ok: true, catalogo: b.agenteId });
-    if (b.proyectoId) {
+    if (proyectoId) {
       await sql`insert into proyectos (id, nombre)
-                values (${b.proyectoId}, ${b.proyectoId})
+                values (${proyectoId}, ${proyectoId})
                 on conflict (id) do nothing`;
     }
     const filas = await sql`
       insert into eventos (tipo, agente_id, proyecto_id, estado, tarea, progreso, enlace, eta_minutos, termina_en)
-      values (${tipo}, ${b.agenteId}, ${b.proyectoId || null}, ${estado}, ${tarea}, ${progreso}, ${enlace}, ${etaMinutos}, ${terminaEn})
+      values (${tipo}, ${b.agenteId}, ${proyectoId}, ${estadoFinal}, ${tareaFinal}, ${progresoFinal}, ${enlaceFinal}, ${etaFinal}, ${terminaFinal})
       returning id, ts, termina_en`;
     return res.status(201).json({ ok: true, id: filas[0].id, ts: filas[0].ts,
       terminaEn: filas[0].termina_en ? new Date(filas[0].termina_en).toISOString() : null });

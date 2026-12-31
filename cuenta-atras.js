@@ -23,7 +23,8 @@ export function cuentaAtras(agente, ahoraMs = Date.now()) {
   if (!Number.isFinite(fin)) return null;
   const restaMs = fin - ahoraMs;
   if (restaMs < 0) {
-    return { texto: '+' + formatoDuracion(-restaMs / 1000) + ' · revisando estimación', clase: 'vencido' };
+    const rev = agente.revisionesEta ? ' · revisión auto ×' + agente.revisionesEta : '';
+    return { texto: '+' + formatoDuracion(-restaMs / 1000) + ' · revisando estimación' + rev, clase: 'vencido' };
   }
   return {
     texto: '⏳ ' + formatoDuracion(restaMs / 1000) + ' est.',
