@@ -60,6 +60,7 @@ module.exports = async (req, res) => {
     }
     return res.status(200).json({ ok: true, agentes: foto.agentes.length, proyectos: foto.proyectos.length, eventosSembrados: eventos });
   } catch (e) {
-    return res.status(500).json({ ok: false, error: 'error de BBDD', codigo: e.code || null });
+    const detalle = String(e.message || '').replace(/postgres(?:ql)?:\/\/\S+/gi, '<url>').slice(0, 200);
+    return res.status(500).json({ ok: false, error: 'error de BBDD', codigo: e.code || null, detalle });
   }
 };
