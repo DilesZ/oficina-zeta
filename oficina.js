@@ -230,10 +230,10 @@ const SALAS = {
 
 export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   estado = estado || {};
-  const agentesDatos = (estado.agentes && estado.agentes.length ? estado.agentes : [
+  let agentesDatos = (estado.agentes && estado.agentes.length ? estado.agentes : [
     { id: 'zeta', nombre: 'Zeta', rol: 'Coordinador', proyecto: 'demo', estado: 'trabajando', tarea: 'Coordinando el enjambre', color: PALETA[0], mesa: 0 },
   ]).slice(0, 8);
-  const proyectosDatos = (estado.proyectos && estado.proyectos.length ? estado.proyectos : [
+  let proyectosDatos = (estado.proyectos && estado.proyectos.length ? estado.proyectos : [
     { id: 'demo', nombre: 'Proyecto demo', color: '#7c3aed', diagrama: [{ etiqueta: 'Avance', valor: 60 }] },
   ]);
   const proyectoPorId = id => proyectosDatos.find(p => p.id === id) || proyectosDatos[0];
@@ -426,7 +426,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     marco.userData.seleccion = { tipo: 'proyecto', datos: proyecto };
     clicables.push(tablero, marco);
     const normal = new THREE.Vector3(Math.sin(hueco.ry), 0, Math.cos(hueco.ry));
-    pizarrasVivas.push({ proyecto, frente: new THREE.Vector3(hueco.frente[0], 1.6, hueco.frente[1]), normal, ultimoAviso: -99 });
+    pizarrasVivas.push({ proyecto, tablero, marco, extra, frente: new THREE.Vector3(hueco.frente[0], 1.6, hueco.frente[1]), normal, ultimoAviso: -99 });
     return grupo;
   };
   PIZARRAS.forEach((hueco, i) => ponerPizarra(hueco, proyectosDatos[i % proyectosDatos.length]));
@@ -614,7 +614,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     grupo.traverse(o => { if (o.isMesh) { o.userData.seleccion = { tipo: 'agente', datos }; clicables.push(o); } });
     scene.add(grupo);
     return {
-      datos, mesa, grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, nombre, burbuja, burbujaInfo,
+      datos, mesa, grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, nombre, burbuja, burbujaInfo, insignia,
       fase: i * 1.7, pose: 0, // 0 sentado, 1 de pie
       estadoAnim: 'sentado', ruta: [], indiceRuta: 0, espera: 0, destinoYaw: 0,
       burbujaHasta: 0, proximaBurbuja: 3 + i * 2.3, velocidad: 1.55,
@@ -989,6 +989,46 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   }
   fotograma();
 
+  // Refresco en sitio: aplica solo lo que cambió, sin reconstruir la escena.
+  function actualizarEstado(nuevo) {
+    if (!nuevo || destruido) return;
+    if (Array.isArray(nuevo.proyectos) && nuevo.proyectos.length) {
+      proyectosDatos = nuevo.proyectos;
+      for (const piz of pizarrasVivas) {
+        const proyecto = proyectosDatos.find(pr => pr.id === piz.proyecto.id) || piz.proyecto;
+        if (JSON.stringify(proyecto) === JSON.stringify(piz.proyecto)) continue;
+        piz.proyecto = proyecto;
+        const vieja = piz.tablero.material.map;
+        piz.tablero.material.map = texturaPizarra(proyecto, piz.extra);
+        piz.tablero.material.needsUpdate = true;
+        if (vieja) vieja.dispose();
+        piz.marco.material.color.set(proyecto.color || '#7c3aed');
+        piz.tablero.userData.seleccion = { tipo: 'proyecto', datos: proyecto };
+        piz.marco.userData.seleccion = { tipo: 'proyecto', datos: proyecto };
+      }
+    }
+    if (Array.isArray(nuevo.agentes)) {
+      agentesDatos = nuevo.agentes.slice(0, 8);
+      agentes.forEach((ag, i) => {
+        const datos = agentesDatos.find(a => a.id === ag.datos.id) || agentesDatos[i];
+        if (!datos || JSON.stringify(datos) === JSON.stringify(ag.datos)) return;
+        const tareaCambio = datos.tarea && datos.tarea !== ag.datos.tarea;
+        const nombreCambio = datos.nombre !== ag.datos.nombre || datos.estado !== ag.datos.estado || datos.color !== ag.datos.color;
+        Object.assign(ag.datos, datos);
+        ag.insignia.material.color.set(COLOR_ESTADO[datos.estado] || datos.color || '#22c55e');
+        if (nombreCambio) {
+          const vieja = ag.nombre.material.map;
+          ag.nombre.material.map = texturaNombre(ag.datos);
+          ag.nombre.material.needsUpdate = true;
+          if (vieja) vieja.dispose();
+        }
+        const pantalla = pantallas[i];
+        if (pantalla) { pantalla.agente = ag.datos; pantalla.proyecto = proyectoPorId(datos.proyecto); dibujarPantalla(pantalla); }
+        if (tareaCambio) mostrarBurbuja(ag, datos.tarea, reloj.elapsedTime, 4);
+      });
+    }
+  }
+
   function dispose() {
     if (destruido) return;
     destruido = true;
@@ -1016,5 +1056,5 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     renderer.dispose();
   }
 
-  return { teletransportar, setPaseoAuto, dispose };
+  return { teletransportar, setPaseoAuto, actualizarEstado, dispose };
 }

@@ -1,22 +1,36 @@
 // Capa de datos enchufable de Oficina Zeta.
-// Hoy: /api/estado (función Vercel que sirve la foto) con caída a estado.json.
-// Mañana: la misma /api/estado leyendo de una BBDD (Neon/Supabase) sin tocar la web.
+// /api/estado lee de Neon; caída a estado.json. Refrescos en segundo plano:
+// nunca recargan la página ni muestran carga; solo avisan si el contenido
+// (agentes/proyectos) cambió de verdad, no por la marca de tiempo.
 //
-// Contrato de eventos (lo que un agente real emitiría a POST /api/eventos):
+// Contrato de eventos (POST /api/eventos):
 // { tipo:'latido'|'tarea'|'progreso'|'fin', agenteId, proyectoId, estado,
 //   tarea, progreso:0-100, enlace, ts:ISO }
 // GET /api/estado devuelve { actualizado, nota, agentes:[...], proyectos:[...] }
-// con el mismo esquema que estado.json. Ver ARQUITECTURA.md.
 
 const FUENTES = ['/api/estado', 'estado.json'];
+const CLAVE_CACHE = 'oficina-zeta-estado';
+
+export function estadoCacheado() {
+  try {
+    const datos = JSON.parse(localStorage.getItem(CLAVE_CACHE) || 'null');
+    if (datos && Array.isArray(datos.agentes) && Array.isArray(datos.proyectos)) return datos;
+  } catch { /* sin caché */ }
+  return null;
+}
+
+function guardarCache(estado) {
+  try { localStorage.setItem(CLAVE_CACHE, JSON.stringify(estado)); } catch { /* lleno */ }
+}
 
 export async function cargarEstado() {
   for (const url of FUENTES) {
     try {
-      const r = await fetch(url, { cache: 'no-store' });
+      const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
       if (!r.ok) continue;
       const datos = await r.json();
       if (datos && Array.isArray(datos.agentes) && Array.isArray(datos.proyectos)) {
+        guardarCache(datos);
         return { estado: datos, fuente: url };
       }
     } catch { /* siguiente fuente */ }
@@ -24,19 +38,25 @@ export async function cargarEstado() {
   throw new Error('No se pudo cargar el estado ni de /api/estado ni de estado.json');
 }
 
-// Polling suave: avisa solo si cambia `actualizado`. Devuelve función para parar.
-export function vigilarEstado({ cadaMs = 5000, onCambio } = {}) {
-  let ultimo = null;
+const firma = estado => JSON.stringify([estado.agentes, estado.proyectos]);
+
+// Polling en segundo plano: avisa solo si agentes/proyectos cambiaron.
+// Si la API tarda o falla, se mantiene lo pintado y se reintenta.
+export function vigilarEstado({ cadaMs = 5000, inicial = null, onCambio } = {}) {
+  let ultimaFirma = inicial ? firma(inicial) : null;
   let vivo = true;
   const tick = async () => {
     if (!vivo) return;
-    try {
-      const { estado, fuente } = await cargarEstado();
-      if (ultimo && estado.actualizado !== ultimo) onCambio && onCambio(estado, fuente);
-      ultimo = estado.actualizado;
-    } catch { /* sin red: se reintenta en el siguiente tick */ }
+    if (!document.hidden) {
+      try {
+        const { estado, fuente } = await cargarEstado();
+        const f = firma(estado);
+        if (ultimaFirma !== null && f !== ultimaFirma && onCambio) onCambio(estado, fuente);
+        ultimaFirma = f;
+      } catch { /* sin red: se mantiene lo anterior */ }
+    }
     if (vivo) setTimeout(tick, cadaMs);
   };
-  tick();
+  setTimeout(tick, cadaMs);
   return () => { vivo = false; };
 }

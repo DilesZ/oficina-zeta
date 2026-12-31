@@ -31,11 +31,12 @@
 </div>
 <div id="cargando"><div class="logo">🏢</div><div>Abriendo la oficina…</div></div>
 <script type="module">
-import { iniciarOficina } from './oficina.js';
-import { montarUI } from './ui.js';
-
-const { cargarEstado, vigilarEstado } = await import('./datos.js');
-const { estado } = await cargarEstado();
+// Todo en paralelo: motor 3D, UI y datos a la vez, sin esperas en cadena.
+const [{ iniciarOficina }, { montarUI }, { cargarEstado, vigilarEstado, estadoCacheado }] =
+  await Promise.all([import('./oficina.js'), import('./ui.js'), import('./datos.js')]);
+// Pintado inmediato con el último estado conocido; la red refresca detrás.
+let estado = estadoCacheado();
+if (!estado) ({ estado } = await cargarEstado());
 let ui;
 const oficina = iniciarOficina({
   canvas: document.getElementById('escena'),
@@ -49,8 +50,11 @@ ui = montarUI({
   onPaseo: activo => oficina.setPaseoAuto(activo),
 });
 document.getElementById('cargando').remove();
-// Si el estado cambia (API/BBDD mañana), recargar la oficina con datos frescos.
-vigilarEstado({ onCambio: () => location.reload() });
+// Refresco en sitio, sin recargar ni mostrar carga: solo cambian los datos.
+vigilarEstado({
+  inicial: estado,
+  onCambio: nuevo => { oficina.actualizarEstado(nuevo); ui.actualizarEstado(nuevo); },
+});
 
 let eventoInstalar = null;
 const caja = document.getElementById('instalar-caja');

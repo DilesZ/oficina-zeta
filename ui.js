@@ -71,8 +71,8 @@ function urlSegura(valor) {
 
 export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {}) {
   if (!contenedor) throw new Error('montarUI: falta el contenedor');
-  const datos = estado || {};
-  const agentes = Array.isArray(datos.agentes) ? datos.agentes : [];
+  let datos = estado || {};
+  let agentes = Array.isArray(datos.agentes) ? datos.agentes : [];
 
   if (getComputedStyle(contenedor).position === 'static') {
     contenedor.style.position = 'relative';
@@ -87,10 +87,13 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
   logo.setAttribute('aria-hidden', 'true');
   const brandText = el('div', 'oz-brand-text');
   brandText.append(el('h1', 'oz-title', 'Oficina Zeta'));
-  const fecha = formatearFecha(datos.actualizado);
-  brandText.append(
-    el('p', 'oz-updated', fecha ? 'Estado actualizado el ' + fecha : 'Estado sin fecha de actualización')
-  );
+  const fechaEl = el('p', 'oz-updated');
+  const pintarFecha = () => {
+    const fecha = formatearFecha(datos.actualizado);
+    fechaEl.textContent = fecha ? 'Estado actualizado el ' + fecha : 'Estado sin fecha de actualización';
+  };
+  pintarFecha();
+  brandText.append(fechaEl);
   brand.append(logo, brandText);
   topbar.append(brand);
 
@@ -101,7 +104,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
   btnAviso.setAttribute('aria-expanded', 'false');
   const punto = el('span', 'oz-dot');
   punto.setAttribute('aria-hidden', 'true');
-  btnAviso.append(punto, el('span', null, 'Foto del estado · actividad simulada entre actualizaciones'));
+  btnAviso.append(punto, el('span', null, 'Estado en vivo · se refresca solo'));
   acciones.append(btnAviso);
 
   const btnAyuda = el('button', 'oz-chip-btn', 'Controles');
@@ -112,9 +115,10 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
 
   const detalleAviso = el('div', 'oz-notice-detail');
   detalleAviso.hidden = true;
+  const notaEl = el('p', null, datos.nota || '');
   detalleAviso.append(
-    el('p', null, 'Esto es una foto del estado de los proyectos en el momento de la última actualización, no una retransmisión en directo.'),
-    el('p', null, datos.nota || 'Entre actualización y actualización, los agentes se mueven y «trabajan» como representación visual de ese estado.')
+    el('p', null, 'Estado en vivo desde la base de datos: cada agente declara su tarea al trabajar.'),
+    notaEl
   );
   topbar.append(detalleAviso);
 
@@ -219,6 +223,10 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
   );
 
   const listaAgentes = el('ul', 'oz-agents-list');
+  const cuentaAgentes = btnAgentes.querySelector('.oz-agents-count');
+  function pintarAgentes() {
+  listaAgentes.replaceChildren();
+  if (cuentaAgentes) cuentaAgentes.textContent = String(agentes.length);
   if (!agentes.length) {
     listaAgentes.append(el('li', 'oz-empty', 'Ahora mismo no hay agentes en la oficina.'));
   }
@@ -246,6 +254,8 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
     li.append(btn);
     listaAgentes.append(li);
   });
+  }
+  pintarAgentes();
 
   // En móvil arranca plegado para no tapar la escena; en PC, abierto.
   const esMovil = window.matchMedia('(max-width: 760px)').matches;
@@ -272,6 +282,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
   raiz.append(backdrop);
 
   let focoPrevio = null;
+  let fichaActual = null; // {tipo, id}
 
   function fila(etiqueta, valor) {
     if (valor == null || valor === '') return null;
@@ -317,6 +328,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
 
   function abrirFicha(tipo, datosFicha) {
     const d = datosFicha || {};
+    fichaActual = { tipo, id: d.id };
     fichaContenido.replaceChildren();
     if (d.color) ficha.style.setProperty('--oz-ficha-color', d.color);
     else ficha.style.removeProperty('--oz-ficha-color');
@@ -373,6 +385,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
   }
 
   function cerrarFicha() {
+    fichaActual = null;
     if (backdrop.hidden) return;
     backdrop.hidden = true;
     if (focoPrevio && document.contains(focoPrevio)) {
@@ -392,9 +405,28 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
 
   contenedor.append(raiz);
 
+  // Refresco en sitio: fecha, nota y lista solo si cambiaron; ficha abierta al día.
+  function actualizarEstado(nuevo) {
+    if (!nuevo) return;
+    const agentesCambiaron = JSON.stringify(nuevo.agentes || []) !== JSON.stringify(agentes);
+    datos = nuevo;
+    pintarFecha();
+    if (nuevo.nota) notaEl.textContent = nuevo.nota;
+    if (agentesCambiaron) {
+      agentes = Array.isArray(nuevo.agentes) ? nuevo.agentes : [];
+      pintarAgentes();
+    }
+    if (fichaActual && !backdrop.hidden) {
+      const lista = fichaActual.tipo === 'agente' ? (nuevo.agentes || []) : (nuevo.proyectos || []);
+      const fresco = lista.find(x => x.id === fichaActual.id);
+      if (fresco) abrirFicha(fichaActual.tipo, fresco);
+    }
+  }
+
   return {
     abrirFicha,
     cerrarFicha,
+    actualizarEstado,
     // Extra opcional: retira la UI y sus escuchas si se remonta la escena.
     destruir() {
       document.removeEventListener('keydown', alTeclar);
