@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/icono-192.png",
+      "destination": "/api/icono?t=192"
+    },
+    {
+      "source": "/icono-512.png",
+      "destination": "/api/icono?t=512"
+    },
+    {
+      "source": "/icono-maskable-512.png",
+      "destination": "/api/icono?t=maskable"
+    }
+  ]
+}

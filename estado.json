@@ -1,0 +1,284 @@
+{
+  "actualizado": "2026-12-31T03:46:00+01:00",
+  "nota": "Foto del estado a la fecha indicada, no telemetría en vivo: los proyectos y sus estados salen de la memoria de Zeta, y los agentes son una representación del enjambre; la actividad que se vea entre actualizaciones es simulación visual.",
+  "agentes": [
+    {
+      "color": "#e11d48",
+      "estado": "reunion",
+      "id": "zeta",
+      "mesa": 0,
+      "nombre": "Zeta",
+      "proyecto": "reino-del-saber",
+      "rol": "Coordinador",
+      "tarea": "Coordinando el enjambre: Biblioteca Infinita publicada y verificada; zonas Medio/Inglés y Oficina Zeta en curso"
+    },
+    {
+      "color": "#7c3aed",
+      "estado": "trabajando",
+      "id": "graficos-3d",
+      "mesa": 1,
+      "nombre": "Vega",
+      "proyecto": "reino-del-saber",
+      "rol": "Gráficos 3D",
+      "tarea": "Zonas 3D de Conocimiento del Medio e Inglés sobre la base Three.js + KayKit CC0"
+    },
+    {
+      "color": "#0891b2",
+      "estado": "trabajando",
+      "id": "curriculo",
+      "mesa": 2,
+      "nombre": "Clío",
+      "proyecto": "reino-del-saber",
+      "rol": "Currículo y saberes",
+      "tarea": "Saberes de Lengua restantes y cobertura del temario oficial de Primaria (RD 157/2022)"
+    },
+    {
+      "color": "#059669",
+      "estado": "trabajando",
+      "id": "qa",
+      "mesa": 3,
+      "nombre": "Argos",
+      "proyecto": "reino-del-saber",
+      "rol": "QA y verificación",
+      "tarea": "Esperando el veredicto de David en Android real: fluidez y nivel gráfico de la ruta /3d"
+    },
+    {
+      "color": "#d97706",
+      "estado": "trabajando",
+      "id": "musica",
+      "mesa": 4,
+      "nombre": "Lira",
+      "proyecto": "reino-del-saber",
+      "rol": "Música y audio",
+      "tarea": "Música propia por zona (hoy todas comparten la misma música adaptativa)"
+    },
+    {
+      "color": "#2563eb",
+      "estado": "trabajando",
+      "id": "datos",
+      "mesa": 5,
+      "nombre": "Nodo",
+      "proyecto": "reino-del-saber",
+      "rol": "Datos y estado",
+      "tarea": "Datos de dominio por saber y repaso espaciado; también mantiene la foto de estado de esta oficina"
+    },
+    {
+      "color": "#db2777",
+      "estado": "descanso",
+      "id": "interfaz",
+      "mesa": 6,
+      "nombre": "Iris",
+      "proyecto": "cuerdas-aire",
+      "rol": "Interfaz",
+      "tarea": "En pausa: la v27 está en vivo y espera el veredicto de David en su móvil"
+    },
+    {
+      "color": "#65a30d",
+      "estado": "descanso",
+      "id": "publicacion",
+      "mesa": 7,
+      "nombre": "Faro",
+      "proyecto": "astra-sakura",
+      "rol": "Publicación",
+      "tarea": "En pausa: el mundo y el protagonista Sculta están en local, sin publicar ni aprobación conocida"
+    }
+  ],
+  "proyectos": [
+    {
+      "color": "#7c3aed",
+      "descripcion": "RPG educativo estilo Diablo para Primaria y ESO en España: aprendizaje manipulativo dentro de la acción, temario oficial RD 157/2022, dominio por saber con repaso espaciado y ruta /3d en Three.js con personajes KayKit CC0.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 65
+        },
+        {
+          "etiqueta": "Gráficos 3D",
+          "valor": 55
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 60
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 70
+        }
+      ],
+      "estado": "En vivo (raíz 2D y /3d con Mazmorra de Matemáticas, head 5c5a2093). La segunda zona 3D de Lengua, «Biblioteca Infinita», fue aprobada por David para publicar, pero su despliegue en vivo está por verificar: no darla por confirmada. En curso: zonas 3D de Conocimiento del Medio e Inglés, música por zona y saberes de Lengua restantes.",
+      "id": "reino-del-saber",
+      "nombre": "Reino del Saber",
+      "siguientePaso": "Verificar el despliegue real de la Biblioteca Infinita y recoger el veredicto de David en Android real (fluidez y nivel gráfico) y, más adelante, prueba con niños",
+      "ultimaActividad": "2026-12-31 madrugada: KayKit publicado y verificado en /3d; Biblioteca Infinita aprobada para publicar, verificación en vivo pendiente",
+      "url": "https://reino-del-saber.vercel.app"
+    },
+    {
+      "color": "#ec4899",
+      "descripcion": "RPG anime-fantasía: raíz Three.js con nivel DMC-2 y ruta /babylon con el salto gráfico publicado; guardado por dispositivo, solo material CC0 verificable.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 80
+        },
+        {
+          "etiqueta": "Gráficos",
+          "valor": 65
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 60
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 75
+        }
+      ],
+      "estado": "En vivo (raíz Three y /babylon, main 349945b6). En local sin publicar: 11 GLB Sculta de arquitectura japonesa y protagonista mejorado con 10 piezas duras Sculta sobre el VRM; sin aprobación conocida para publicar.",
+      "id": "astra-sakura",
+      "nombre": "Astra: Crónicas de Sakura",
+      "siguientePaso": "Veredicto de David en móvil del salto Babylon y decisión sobre publicar Sculta; decidir si Babylon sustituye a la raíz",
+      "ultimaActividad": "2026-12-29: mundo y protagonista Sculta integrados en local, ofrecidos para publicar juntos en /babylon",
+      "url": "https://astra-cronicas-de-sakura.vercel.app"
+    },
+    {
+      "color": "#06b6d4",
+      "descripcion": "Instrumento de cuerdas virtuales tocadas en el aire con las manos (cámara) o en manual: todas las notas Do3–Si5, 15 tipos de acorde, 49 instrumentos sintetizados, escenas, melodía de 15 s y canción de 60 s con MP3/WAV/MIDI y voz cantante DiffSinger opcional.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 85
+        },
+        {
+          "etiqueta": "Interfaz",
+          "valor": 80
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 65
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 90
+        }
+      ],
+      "estado": "En vivo en v27 (commit 6a093932), PWA instalable en Android. Pendiente el veredicto de David en móvil de las versiones desde la v16 y su prueba real de descargar la voz DiffSinger (~450 MB) y generar con texto.",
+      "id": "cuerdas-aire",
+      "nombre": "Cuerdas en el aire",
+      "siguientePaso": "Prueba real de David en su móvil: manos, canción con su escena y descarga de la voz DiffSinger",
+      "ultimaActividad": "2026-12-30: v27 en vivo verificada por hash, con la voz solo DiffSinger de la v26",
+      "url": "https://cuerdas-aire.vercel.app"
+    },
+    {
+      "color": "#16a34a",
+      "descripcion": "App personal de David: plan de 30 días para 1 persona, 5 comidas, recetas de airfryer de ≤6 ingredientes y 25 min, sin pescado, 4 modos de actividad (Pasivo 2150 kcal por defecto).",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 85
+        },
+        {
+          "etiqueta": "Nutrición",
+          "valor": 75
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 80
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 85
+        }
+      ],
+      "estado": "En vivo; pieza [0047] publicada el 2026-12-10 (Pasivo 2129/2150 kcal, 198 €, 118 recetas). Falta el workflow de CI porque la app de GitHub no tiene permiso workflows; el archivo está preparado para añadirlo a mano.",
+      "id": "alimentacion",
+      "nombre": "Alimentación",
+      "siguientePaso": "Seguir la serie diaria de nutrición y aplicar sus conclusiones; añadir el workflow de CI a mano desde la web de GitHub cuando toque",
+      "ultimaActividad": "2026-12-30: edición 23 de la serie diaria de nutrición; siguiente, edición 24 (microbioma intestinal)",
+      "url": "https://alimentacion-saludable-paiporta.vercel.app"
+    },
+    {
+      "color": "#f59e0b",
+      "descripcion": "Dieta personalizada para el público general con calendario, recetas y compras; login email+contraseña sin Google, Neon Free en Frankfurt y precios reales de Mercadona.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 75
+        },
+        {
+          "etiqueta": "Nutrición",
+          "valor": 70
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 80
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 70
+        }
+      ],
+      "estado": "En vivo (plan por defecto 173,65 €/mes, precios a 9–15 dic 2026). Cerradas fibra, azúcares, calcio y hierro; sal y vitamina D honestas en vivo. Frentes abiertos sin respuesta: proteína en déficit (sería P9 si David aprueba prepararla), B12 y zinc menor; nombre y dominio definitivos sin decidir.",
+      "id": "alimentacion-publica",
+      "nombre": "Alimentación Pública",
+      "siguientePaso": "Que David decida nombre/dominio y si se prepara la pieza de proteína en déficit (P9); nada se compra ni registra sin su elección",
+      "ultimaActividad": "2026-12-22: edición 14 de nutrición; frentes de proteína, B12 y nombre/dominio en espera de decisión",
+      "url": "https://alimentacion-publica.vercel.app"
+    },
+    {
+      "color": "#0ea5e9",
+      "descripcion": "Catálogo utilitario en inglés para ingresos automatizados sin presencia ni atención al cliente: 9 productos Excel/Google Sheets y bundle de 49 USD, en local y sin publicar.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 85
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 90
+        },
+        {
+          "etiqueta": "Distribución",
+          "valor": 15
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 0
+        }
+      ],
+      "estado": "Solo en local (rondas 1–17, QA de 28 archivos y 5.147 fórmulas con 0 errores). Nada publicado ni gastado; David quiere perfeccionarlo hasta niveles exagerados antes de ayudar a publicar. Cuello de botella: la distribución (Gumroad/Payhip gratis con poco tráfico frente a Etsy con compradores a 0,20 USD/anuncio).",
+      "id": "hojas-calculo",
+      "nombre": "Hojas de cálculo / producto digital",
+      "siguientePaso": "Aprobación de David, elección de canal, términos/payout, compatibilidad laboral y fiscalidad española antes de vender nada",
+      "ultimaActividad": "2026-12-25: rondas 14–17, catálogo de 9 productos (valor 169 USD, bundle 49 USD)",
+      "url": null
+    },
+    {
+      "color": "#f97316",
+      "descripcion": "Addon de Blender para preparar productos 3D para marketplaces: escaneo, correcciones, paquetes multi-tienda y exportación en 6 formatos. Versión local 1.5.0 «Double Content», precio recomendado 19 USD.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 80
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 75
+        },
+        {
+          "etiqueta": "Distribución",
+          "valor": 10
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 0
+        }
+      ],
+      "estado": "Solo en local, sin publicar ni gastar; David lo vio demasiado poco popular y la vía actual de ingresos es el catálogo de hojas de cálculo. Sin probar en Windows/macOS; faltan vídeo/capturas y beta.",
+      "id": "sellerpack",
+      "nombre": "SellerPack",
+      "siguientePaso": "En espera: solo se retomaría si David lo pide; antes de vender, su aprobación, canal, términos/payout y fiscalidad",
+      "ultimaActividad": "2026-12-24/25: SellerPack 1.5.0 local con QA de regresión completa en Blender 5.2.6",
+      "url": null
+    }
+  ]
+}

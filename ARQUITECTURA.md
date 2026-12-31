@@ -1,0 +1,81 @@
+# Oficina Zeta — cómo hacerlo real (¿con BBDD?)
+
+## Respuesta corta
+
+Sí: la vía real es **eventos de los agentes → BBDD gratuita → API → oficina**.
+La web ya está preparada para eso sin rehacerla: lee de `/api/estado` con
+polling cada 5 s y cae a `estado.json` si la API no responde (`datos.js`).
+
+Hoy `/api/estado` es una función de Vercel que sirve la foto `estado.json`.
+Mañana la misma función lee de la BBDD. La oficina no se entera del cambio.
+
+## Arquitectura recomendada (coste cero)
+
+```
+Agente Muse (sesión real)
+  │  POST /api/eventos  {tipo, agenteId, proyectoId, estado, tarea, progreso, enlace, ts}
+  │  cabecera x-oficina-token: <secreto en variable de entorno de Vercel>
+  ▼
+Función Vercel api/eventos.js  (valida token y esquema, inserta)
+  ▼
+BBDD gratuita: Neon Postgres (free) o Supabase (free)
+  tabla eventos(id, ts, agente_id, proyecto_id, tipo, estado, tarea, progreso, enlace)
+  tabla agentes(id, nombre, rol, color, mesa)      -- catálogo, cambia poco
+  tabla proyectos(id, nombre, descripcion, url, color)
+  ▼
+Función Vercel api/estado.js  (último evento por agente + proyectos + diagramas)
+  ▼
+Oficina Zeta (polling 5 s; mañana SSE/WebSocket si hiciera falta)
+```
+
+## Contrato de eventos
+
+```json
+{
+  "tipo": "latido | tarea | progreso | fin",
+  "agenteId": "graficos-3d",
+  "proyectoId": "reino-del-saber",
+  "estado": "trabajando | reunion | descanso",
+  "tarea": "Zonas 3D de Conocimiento del Medio e Inglés",
+  "progreso": 65,
+  "enlace": "https://reino-del-saber.vercel.app/3d/",
+  "ts": "2026-12-31T03:40:00+01:00"
+}
+```
+
+Reglas: `agenteId`/`proyectoId` estables; latido cada 1–5 min mientras la
+sesión vive; si un agente deja de latir >10 min, la API lo marca `descanso`
+y su mesa se apaga en la oficina. `progreso` es estimación del propio
+agente, no una medida objetiva.
+
+## Estado de implementación
+
+- `api/estado.js`: GET público; con `DATABASE_URL` lee Neon, sin ella sirve la foto.
+- `api/eventos.js`: POST con `x-oficina-token` contra `OFICINA_TOKEN` (variable de entorno en Vercel).
+- `db/schema.sql` + `db/sembrar.js`: tablas agentes/proyectos/eventos y siembra desde `estado.json`.
+- Variables en Vercel: `DATABASE_URL` (Neon, proyecto oficina-zeta) y `OFICINA_TOKEN`. Ningún secreto en el repo.
+
+## Qué falta para que sea real de verdad
+
+1. **Instrumentar a los agentes**: hoy las sesiones de Muse no emiten
+   eventos solas. Haría falta que cada coordinador/subagente, al arrancar y
+   al cambiar de tarea, haga el POST (una instrucción en su encargo o una
+   skill). Sin eso, la BBDD estaría vacía y la oficina seguiría con la foto.
+2. **Crear la BBDD** (Neon free, como Alimentación Pública) y guardar su
+   cadena de conexión y el token de eventos como variables de entorno en
+   Vercel. Nunca en el repo público.
+3. **Escribir `api/eventos.js`** y cambiar `api/estado.js` a leer de la BBDD.
+   La web, el 3D y las fichas no cambian.
+
+## Límites y costes
+
+- Coste cero con Neon/Supabase free + funciones Vercel Hobby, al volumen de
+  un enjambre personal (miles de eventos/día como mucho).
+- No es tiempo real de milisegundos: polling 5 s. Suficiente para ver
+  «en qué está cada uno»; SSE sería el siguiente paso si se quisiera.
+- Privacidad: los eventos llevan solo ids, tarea corta y progreso. Nada de
+  secretos ni contenido de conversaciones en la BBDD, y el POST exige token
+  porque el repo y la web son públicos.
+- La tarea que se muestra es lo que el agente declara, no una ventana a su
+  pantalla: «ver su PC en vivo» literal exigiría capturar su terminal, que
+  no es lo que hace este diseño ni sería deseable publicarlo.
