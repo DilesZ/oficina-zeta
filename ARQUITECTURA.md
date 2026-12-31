@@ -123,3 +123,30 @@ Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> 
   podrán conectar el audio aunque la señalización funcione; haría falta un
   TURN propio/gratuito limitado para esos casos. La presencia por sondeo no
   es tiempo real de milisegundos.
+
+## Verdad de estado y trabajo agéntico (2026-12-31)
+
+- **Latido honesto**: `POST /api/eventos` con `tipo:'latido'` sin tarea ni
+  proyecto hereda la última asignación real (proyecto, tarea, progreso,
+  enlace, ETA). Ningún latido reasigna a un agente ni renueva su estimación:
+  el fallo de hoy era un script de latidos fijos que pisaba a todos a Reino
+  cada 4 min. Ese script quedó parado y sustituido por `watchdog.js`.
+- **Watchdog supervisado** (`node watchdog.js --bucle`): revisa
+  `/api/estado` cada 2 min y late vacío solo a agentes con tarea abierta y
+  >6 min sin actividad; supervisor que relanza al trabajador si cae,
+  pidfile anti-duplicados, log en `/tmp/oficina-watchdog.log`.
+- **Salud derivada** en `/api/estado`: por agente `antiguedadSeg`, `salud`
+  (`ok|sin-latido|vencido|descanso`), `tareaAbierta`, `estadoDeclarado`,
+  `revisionesEta`; raíz `salud` con agentes por proyecto, conteos y
+  `ultimaPieza`/`ultimasPiezas`. Con tarea abierta y sin latido >10 min el
+  agente sigue en su mesa como «sin latido» (alerta), no descansando:
+  descanso solo si lo declara o cierra con `fin`.
+- **Registro de piezas**: eventos `tipo:'pieza'` (y `'aviso'`) registran
+  trabajo publicado/avisos sin pisar la asignación en curso; la oficina
+  muestra la última pieza en el panel de salud.
+- **Cuenta atrás auto-revisada**: al vencerse, cada 15 min suma una
+  revisión automática etiquetada (`revisionesEta`, «revisión auto ×N»),
+  sin fingir que el agente reestimó.
+- **Protocolo**: `PROTOCOLO-AGENTICO.md` — piezas ≤~15 min, verificación
+  mínima, publicar sin esperar al paquete, silencio de coordinador ≤10 min
+  con aviso, escalado si una pieza pasa de ~20 min sin publicar.
