@@ -60,6 +60,6 @@ module.exports = async (req, res) => {
     }
     return res.status(200).json({ ok: true, agentes: foto.agentes.length, proyectos: foto.proyectos.length, eventosSembrados: eventos });
   } catch (e) {
-    return res.status(500).json({ ok: false, error: 'error de BBDD' });
+    return res.status(500).json({ ok: false, error: 'error de BBDD', codigo: e.code || null });
   }
 };
