@@ -1,15 +1,18 @@
 // Oficina Zeta — oficina 3D caminable (Three.js, todo procedural, sin assets externos).
-// API: iniciarOficina({canvas, estado, onSeleccion}) -> {teletransportar, setPaseoAuto, dispose}
+// API: iniciarOficina({canvas, estado, onSeleccion}) -> {teletransportar, setPaseoAuto, actualizarEstado, dispose, info}
 // estado: {agentes:[{id,nombre,rol,proyecto,estado,tarea,color,mesa}],
 //          proyectos:[{id,nombre,color,diagrama:[{etiqueta,valor}]}]}
 // onSeleccion(tipo, datos): tipo 'agente'|'proyecto', datos = objeto original de estado.
 import * as THREE from './lib/three.module.min.js';
 import { cuentaAtras } from './cuenta-atras.js';
 
-const PALETA = ['#e11d48', '#7c3aed', '#0891b2', '#059669', '#d97706', '#2563eb', '#db2777', '#65a30d'];
+const PALETA = ['#e11d48', '#7c3aed', '#0891b2', '#059669', '#d97706', '#2563eb', '#db2777', '#65a30d',
+  '#0d9488', '#9333ea', '#ea580c', '#0284c7', '#dc2626', '#16a34a', '#ca8a04', '#4f46e5'];
 const COLOR_ESTADO = { trabajando: '#22c55e', reunion: '#f59e0b', descanso: '#38bdf8' };
-const PIELES = ['#f2c79b', '#e0ac7e', '#c68642', '#8d5524', '#ffdbac', '#e8b88a', '#a0663a', '#f0c8a0'];
-const PELOS = ['#2b2118', '#4a2f1d', '#111111', '#7a4a21', '#b8b0a4', '#3a3a3a', '#8a3324', '#20242e'];
+const PIELES = ['#f2c79b', '#e0ac7e', '#c68642', '#8d5524', '#ffdbac', '#e8b88a', '#a0663a', '#f0c8a0',
+  '#eab892', '#b97a4e', '#6f4423', '#f5d3ae', '#d99e6a', '#96613a', '#ffcf9e', '#7c4f2a'];
+const PELOS = ['#2b2118', '#4a2f1d', '#111111', '#7a4a21', '#b8b0a4', '#3a3a3a', '#8a3324', '#20242e',
+  '#5c3a21', '#191410', '#a67c52', '#33302c', '#6e2b1e', '#241a12', '#8c8578', '#402e1f'];
 const FRASES = ['Compilando…', 'Revisando QA ✓', '¡Casi listo!', 'Un café y sigo ☕', 'En bucle de mejora…', 'Verificando en vivo…'];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -231,8 +234,10 @@ class Cubo {
 }
 
 // ---------- planta ----------
+// 16 mesas: 4 filas de 4 en el open space. Pasillos entre filas a
+// z = mesa.z + 1.62 (detrás de la silla), columna oeste x=-12.25 y este x=0.9.
 const MESAS = [];
-for (const z of [-2.8, 1.8]) for (const x of [-10.5, -7.5, -4.5, -1.5]) MESAS.push({ x, z });
+for (const z of [-5.4, -2.8, -0.2, 2.4]) for (const x of [-10.5, -7.5, -4.5, -1.5]) MESAS.push({ x, z });
 // huecos de pizarra en la sala de proyectos (7) + 1 en reuniones
 const PIZARRAS = [
   { x: 4.6, z: -9.94, ry: 0, frente: [4.6, -8.1] },
@@ -245,17 +250,17 @@ const PIZARRAS = [
 ];
 const SALAS = {
   'entrada': { pos: [-5, 8.6], yaw: 0, pitch: -0.04 },
-  'open-space': { pos: [-6, 5.4], yaw: 0.12, pitch: -0.06 },
+  'open-space': { pos: [-6, 5.2], yaw: 0.1, pitch: -0.08 },
   'proyectos': { pos: [8, -1.7], yaw: 0, pitch: -0.03 },
   'reuniones': { pos: [3.7, 5], yaw: -Math.PI / 2, pitch: -0.08 },
-  'cafe': { pos: [-7.6, -4.2], yaw: 0.62, pitch: -0.05 },
+  'cafe': { pos: [-7.4, -6.35], yaw: 0.55, pitch: -0.05 },
 };
 
 export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   estado = estado || {};
   let agentesDatos = (estado.agentes && estado.agentes.length ? estado.agentes : [
     { id: 'zeta', nombre: 'Zeta', rol: 'Coordinador', proyecto: 'demo', estado: 'trabajando', tarea: 'Coordinando el enjambre', color: PALETA[0], mesa: 0 },
-  ]).slice(0, 8);
+  ]).slice(0, 16);
   let proyectosDatos = (estado.proyectos && estado.proyectos.length ? estado.proyectos : [
     { id: 'demo', nombre: 'Proyecto demo', color: '#7c3aed', diagrama: [{ etiqueta: 'Avance', valor: 60 }] },
   ]);
@@ -315,10 +320,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: textura(c), roughness: 1 }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.012, z); m.receiveShadow = sombras; scene.add(m);
   };
-  alfombra(13.5, 7.6, -6, -0.4, '#5b4a8a', '#e8b04b');       // open space
+  alfombra(13.5, 10.6, -6, -1.35, '#5b4a8a', '#e8b04b');     // open space (16 mesas)
   alfombra(8.6, 6.4, 8, -5.2, '#2e6f6a', '#f2ddba');          // proyectos
   alfombra(7.6, 5.6, 8, 5, '#8a4a5b', '#f2ddba');             // reuniones
-  alfombra(5.2, 3.6, -10.9, -7.6, '#b06a35', '#f7e3c2');      // café
+  alfombra(5.2, 3.1, -10.9, -8.25, '#b06a35', '#f7e3c2');     // café
   mate.caja(28.4, 0.18, 20.4, 0, 3.52, 0, { color: '#f3e9d7' }); // techo
   for (const bx of [-11, -6, -1, 4, 9]) mate.caja(0.28, 0.24, 20.2, bx, 3.32, 0, { color: '#8a5a34' }); // vigas
 
@@ -373,7 +378,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     mate.cono(0.34, 0.3, x, 2.78, z, { color: '#2f2a3d' });
     luz.esf(0.11, x, 2.66, z, { color: '#ffe2ae' });
   };
-  for (const [x, z] of [[-10.5, -0.4], [-6, -0.4], [-1.5, -0.4], [5, -5], [11, -5], [8, 5], [-10.9, -7.6], [-5, 7.6]]) lampara(x, z);
+  for (const [x, z] of [[-9, -5.2], [-3, -5.2], [-9, -0.4], [-3, -0.4], [-9, 2.6], [-3, 2.6], [5, -5], [11, -5], [8, 5], [-10.9, -7.6], [-5, 7.6]]) lampara(x, z);
   // lámparas de pie
   const lamparaPie = (x, z) => {
     metal.cil(0.16, 0.2, 0.04, x, 0.02, z, { color: '#3a3230' }); metal.cil(0.025, 0.025, 1.5, x, 0.78, z, { color: '#3a3230' });
@@ -395,11 +400,11 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   planta(-13.2, 9.1, 1.2); planta(1.1, 9.2, 1.0); planta(13.2, 1.1, 0.95); planta(-13.3, -4.9, 0.9);
   planta(-8.6, -9.25, 0.85); planta(3.1, 9.2, 0.9);
 
-  // ----- mesas del open space (8) con PC, silla, teclado -----
+  // ----- mesas del open space (16) con PC, silla, teclado -----
   const agenteEnMesa = i => agentesDatos.find(a => (a.mesa ?? -1) === i) || agentesDatos[i] || null;
   MESAS.forEach((mesa, i) => {
     const ag = agenteEnMesa(i);
-    const acento = ag ? (ag.color || PALETA[i % 8]) : '#94a3b8';
+    const acento = ag ? (ag.color || PALETA[i % PALETA.length]) : '#94a3b8';
     mate.caja(2.0, 0.07, 0.95, mesa.x, 0.74, mesa.z, { color: '#c98d54' });                    // tablero
     mate.caja(2.0, 0.05, 0.95, mesa.x, 0.7, mesa.z, { color: '#a96f3d' });
     for (const dx of [-0.9, 0.9]) metal.caja(0.07, 0.7, 0.8, mesa.x + dx, 0.35, mesa.z, { color: '#45404e' });
@@ -461,7 +466,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   mate.cil(1, 1, 0.05, 8, 0.71, 5, { color: '#8a5a34', sx: 2.34, sz: 1.19, seg: 28 });
   for (const dx of [-1.5, 1.5]) mate.caja(0.16, 0.7, 1.3, 8 + dx, 0.35, 5, { color: '#6e4525' });
   mate.cil(0.34, 0.34, 0.03, 8, 0.82, 5, { color: '#5b4a8a', seg: 20 }); // centro de mesa
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; mate.cil(0.05, 0.045, 0.09, 8 + Math.cos(a) * 1.55, 0.85, 5 + Math.sin(a) * 0.72, { color: PALETA[i % 8] }); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; mate.cil(0.05, 0.045, 0.09, 8 + Math.cos(a) * 1.55, 0.85, 5 + Math.sin(a) * 0.72, { color: PALETA[i % PALETA.length] }); }
   mate.caja(0.42, 0.03, 0.3, 7.1, 0.82, 4.55, { color: '#f5efe2', ry: 0.4 });
   mate.caja(0.42, 0.03, 0.3, 8.9, 0.82, 5.5, { color: '#f5efe2', ry: -0.3 });
   col(8, 5, 2.35, 1.2);
@@ -476,11 +481,11 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2 + 0.39;
     const x = 8 + Math.cos(a) * 2.85, z = 5 + Math.sin(a) * 1.75;
-    sillaReunion(x, z, Math.atan2(-(8 - x), -(5 - z)), PALETA[i % 8]);
+    sillaReunion(x, z, Math.atan2(-(8 - x), -(5 - z)), PALETA[i % PALETA.length]);
   }
   mate.caja(3.4, 0.72, 0.5, 8, 0.36, 9.62, { color: '#7a4a2c' }); // credenza sur
   mate.caja(3.5, 0.06, 0.56, 8, 0.75, 9.62, { color: '#c98d54' });
-  for (let i = 0; i < 7; i++) mate.caja(0.09, 0.42 + (i % 3) * 0.06, 0.3, 6.9 + i * 0.14, 0.99, 9.62, { color: PALETA[i % 8], rz: i === 6 ? -0.18 : 0 });
+  for (let i = 0; i < 7; i++) mate.caja(0.09, 0.42 + (i % 3) * 0.06, 0.3, 6.9 + i * 0.14, 0.99, 9.62, { color: PALETA[i % PALETA.length], rz: i === 6 ? -0.18 : 0 });
   plano.ico(0.22, 9.3, 1.05, 9.62, { color: '#4c9141' }); mate.cil(0.11, 0.09, 0.18, 9.3, 0.87, 9.62, { color: '#b85c38' });
   col(8, 9.62, 1.75, 0.32);
 
@@ -513,7 +518,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   mate.cil(0.05, 0.045, 0.1, -13.42, 1.03, -8.5, { color: '#fff7e6' });
   mate.caja(0.44, 0.34, 0.3, -13.55, 1.16, -7.5, { color: '#b85c38' });           // microondas-ish / caja de cápsulas
   luz.caja(0.3, 0.18, 0.02, -13.32, 1.18, -7.5, { color: '#1c2436' });
-  for (let i = 0; i < 5; i++) mate.cil(0.045, 0.04, 0.1, -13.5, 1.03, -6.85 + i * 0.16, { color: PALETA[i % 8] });
+  for (let i = 0; i < 5; i++) mate.cil(0.045, 0.04, 0.1, -13.5, 1.03, -6.85 + i * 0.16, { color: PALETA[i % PALETA.length] });
   mate.caja(0.55, 1.5, 0.6, -13.6, 0.75, -5.55, { color: '#d8dee6' });            // neverita
   metal.caja(0.04, 0.5, 0.05, -13.3, 1.05, -5.35, { color: '#8a93a3' });
   col(-13.55, -7.6, 0.45, 1.7); col(-13.6, -5.55, 0.35, 0.35);
@@ -538,7 +543,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         if (rnd() > 0.82) { dx += 0.22; continue; }
         const w = 0.05 + rnd() * 0.05, h = 0.3 + rnd() * 0.16;
         const [px, pz] = rot(dx + w / 2, 0);
-        mate.caja(w, h, 0.26, px, 0.38 + nivel * 0.55 + h / 2, pz, { color: PALETA[Math.floor(rnd() * 8)], ry });
+        mate.caja(w, h, 0.26, px, 0.38 + nivel * 0.55 + h / 2, pz, { color: PALETA[Math.floor(rnd() * PALETA.length)], ry });
         dx += w + 0.012;
       }
     }
@@ -573,12 +578,12 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
 
   // ----- agentes -----
   const agentes = agentesDatos.map((datos, i) => {
-    const mesa = MESAS[clamp(datos.mesa ?? i, 0, 7)];
-    const color = datos.color || PALETA[i % 8];
+    const mesa = MESAS[clamp(datos.mesa ?? i, 0, MESAS.length - 1)];
+    const color = datos.color || PALETA[i % PALETA.length];
     const grupo = new THREE.Group();
     grupo.position.set(mesa.x, 0, mesa.z + 0.95);
     const cuerpo = new THREE.Group(); grupo.add(cuerpo);
-    const pielHex = PIELES[i % 8], peloHex = PELOS[i % 8];
+    const pielHex = PIELES[i % PIELES.length], peloHex = PELOS[i % PELOS.length];
     const pantalonHex = ['#334155', '#3f3a52', '#5b4636', '#263238'][i % 4];
     const matVC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
     // torso + cuello en una sola malla (color por vértice)
@@ -594,15 +599,13 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     cuboPelo.add(new THREE.SphereGeometry(0.215, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
       0, 0.025, 0.018, { color: peloHex, rx: -0.18 });
     if (i % 3 === 1) cuboPelo.esf(0.1, 0, 0.2, 0.13, { color: peloHex }); // moño
-    cabeza.add(cuboPelo.construir(matVC, false));
-    // cara (ojos, mejillas, boca) en una malla
-    const cuboCara = new Cubo();
+    // cara (ojos, mejillas, boca) fusionada con el pelo: un draw call menos
     for (const dx of [-0.075, 0.075]) {
-      cuboCara.esf(0.026, dx, 0.015, -0.188, { color: '#26221f', seg: 10 });
-      cuboCara.esf(0.038, dx * 1.75, -0.055, -0.165, { color: '#f2a08c', seg: 10, sz: 0.4 });
+      cuboPelo.esf(0.026, dx, 0.015, -0.188, { color: '#26221f', seg: 10 });
+      cuboPelo.esf(0.038, dx * 1.75, -0.055, -0.165, { color: '#f2a08c', seg: 10, sz: 0.4 });
     }
-    cuboCara.add(new THREE.TorusGeometry(0.045, 0.011, 8, 14, Math.PI), 0, -0.055, -0.19, { color: '#26221f', rz: Math.PI });
-    cabeza.add(cuboCara.construir(new THREE.MeshBasicMaterial({ vertexColors: true }), false));
+    cuboPelo.add(new THREE.TorusGeometry(0.045, 0.011, 8, 14, Math.PI), 0, -0.055, -0.19, { color: '#26221f', rz: Math.PI });
+    cabeza.add(cuboPelo.construir(matVC, false));
     // insignia de estado en el pecho
     const insignia = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10),
       new THREE.MeshBasicMaterial({ color: COLOR_ESTADO[datos.estado] || color, toneMapped: false }));
@@ -654,15 +657,16 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   let destruido = false;
 
   const PASEO = [
-    { pos: [-5, 8.6], mira: [-6, 1.2, -1], espera: 1.2 },
-    { pos: [-6, 4.9], mira: [-7.5, 1.1, 1.8], espera: 2.2 },
-    { pos: [-6, -0.25], mira: [-10.5, 1.1, -2.8], espera: 2.2 },
-    { pos: [-12.25, -0.25], mira: [-10.9, 1.0, -8.2], espera: 0.8 },
-    { pos: [-12.25, -6.3], mira: [-11.2, 1.0, -8.2], espera: 0.6 },
-    { pos: [-10.6, -5.7], mira: [-11.2, 0.9, -8.4], espera: 2.6 },
-    { pos: [-12.25, -6.3], mira: [-6, 1.1, -0.4], espera: 0.4 },
-    { pos: [-12.25, -0.25], mira: [-4.5, 1.1, -2.8], espera: 0.6 },
-    { pos: [0.9, -0.25], mira: [-1.5, 1.1, -2.8], espera: 1.4 },
+    { pos: [-5, 8.6], mira: [-6, 1.2, 0], espera: 1.2 },
+    { pos: [-6, 4.7], mira: [-7.5, 1.1, 2.4], espera: 2.2 },
+    { pos: [-6, 1.54], mira: [-10.5, 1.1, -0.2], espera: 2.2 },
+    { pos: [-12.25, 1.54], mira: [-10.9, 1.0, -8.2], espera: 0.8 },
+    { pos: [-12.25, -3.64], mira: [-7.5, 1.1, -5.4], espera: 1.6 },
+    { pos: [-12.25, -6.35], mira: [-11.2, 1.0, -8.2], espera: 0.6 },
+    { pos: [-10.6, -6.35], mira: [-11.2, 0.9, -8.4], espera: 2.6 },
+    { pos: [-12.25, -6.35], mira: [-6, 1.1, -2.8], espera: 0.4 },
+    { pos: [-12.25, -1.06], mira: [-4.5, 1.1, -2.8], espera: 0.6 },
+    { pos: [0.9, -1.06], mira: [-1.5, 1.1, -2.8], espera: 1.4 },
     { pos: [0.9, -1.5], mira: [4.6, 1.7, -9.8], espera: 0.6 },
     { pos: [4.6, -6.4], mira: [4.6, 1.7, -9.8], espera: 2.8 },
     { pos: [8, -6.2], mira: [8, 1.7, -9.8], espera: 2.8 },
@@ -670,7 +674,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     { pos: [9.7, -1.6], mira: [8, 1.2, 5], espera: 0.8 },
     { pos: [11.6, 5], mira: [8, 1.5, 0.2], espera: 3.0 },
     { pos: [11.6, 2.7], mira: [8, 1.7, 0.2], espera: 1.0 },
-    { pos: [3.8, 2.7], mira: [-6, 1.2, 1.8], espera: 0.8 },
+    { pos: [3.8, 2.7], mira: [-6, 1.2, 2.4], espera: 0.8 },
     { pos: [-2.6, 7.4], mira: [-6.2, 0.9, 7.9], espera: 1.6 },
   ];
 
@@ -805,8 +809,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     const salida = [[mesa.x + 1.45, mesa.z + 0.95], [mesa.x + 1.45, atrasZ]];
     let vuelta;
     if (destino.tipo === 'cafe') {
-      salida.push([-12.25, atrasZ], [-12.25, -6.3], [-10.9, -6.15]);
-      vuelta = [[-12.25, -6.3], [-12.25, atrasZ], [mesa.x + 1.45, atrasZ], [mesa.x + 1.45, mesa.z + 0.95], [mesa.x, mesa.z + 0.95]];
+      salida.push([-12.25, atrasZ], [-12.25, -6.35], [-10.9, -6.2]);
+      vuelta = [[-12.25, -6.35], [-12.25, atrasZ], [mesa.x + 1.45, atrasZ], [mesa.x + 1.45, mesa.z + 0.95], [mesa.x, mesa.z + 0.95]];
       ag.destinoYaw = 0; // mira al sofá (norte)
     } else if (destino.tipo === 'reuniones') {
       salida.push([0.9, atrasZ], [0.9, 3.7], [3.5, 3.7], [4.9, 5]);
@@ -1041,7 +1045,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       }
     }
     if (Array.isArray(nuevo.agentes)) {
-      agentesDatos = nuevo.agentes.slice(0, 8);
+      agentesDatos = nuevo.agentes.slice(0, 16);
       agentes.forEach((ag, i) => {
         const datos = agentesDatos.find(a => a.id === ag.datos.id) || agentesDatos[i];
         if (!datos || JSON.stringify(datos) === JSON.stringify(ag.datos)) return;
@@ -1086,5 +1090,11 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     renderer.dispose();
   }
 
-  return { teletransportar, setPaseoAuto, actualizarEstado, dispose };
+  const info = () => ({
+    agentes: agentes.length, mesas: MESAS.length,
+    drawCalls: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
+    sombras, esTactil,
+    pos: [jugador.pos.x, jugador.pos.z], yaw: jugador.yaw,
+  });
+  return { teletransportar, setPaseoAuto, actualizarEstado, dispose, info };
 }

@@ -51,6 +51,7 @@ ui = montarUI({
 });
 document.getElementById('cargando').remove();
 // Refresco en sitio, sin recargar ni mostrar carga: solo cambian los datos.
+window.__oficinaZeta = oficina; // gancho de verificación (info de render)
 vigilarEstado({
   inicial: estado,
   onCambio: nuevo => { oficina.actualizarEstado(nuevo); ui.actualizarEstado(nuevo); },

@@ -1,16 +1,16 @@
 {
-  "actualizado": "2026-12-31T03:46:00+01:00",
-  "nota": "Foto del estado a la fecha indicada, no telemetría en vivo: los proyectos y sus estados salen de la memoria de Zeta, y los agentes son una representación del enjambre; la actividad que se vea entre actualizaciones es simulación visual.",
+  "actualizado": "2026-12-31T04:50:00+01:00",
+  "nota": "Foto del estado a la fecha indicada, no telemetría en vivo: enjambre ampliado a 16 especialistas, todos asignados a Reino del Saber y trabajando; la actividad que se vea entre actualizaciones es simulación visual. El estado real llega de Neon vía /api/estado cuando los agentes emiten eventos.",
   "agentes": [
     {
       "color": "#e11d48",
-      "estado": "reunion",
+      "estado": "trabajando",
       "id": "zeta",
       "mesa": 0,
       "nombre": "Zeta",
       "proyecto": "reino-del-saber",
       "rol": "Coordinador",
-      "tarea": "Coordinando el enjambre: Biblioteca Infinita publicada y verificada; zonas Medio/Inglés y Oficina Zeta en curso"
+      "tarea": "Bucle nocturno: coordinando el enjambre de 16 especialistas de Reino del Saber hasta mañana"
     },
     {
       "color": "#7c3aed",
@@ -19,8 +19,8 @@
       "mesa": 1,
       "nombre": "Vega",
       "proyecto": "reino-del-saber",
-      "rol": "Gráficos 3D",
-      "tarea": "Zonas 3D de Conocimiento del Medio e Inglés sobre la base Three.js + KayKit CC0"
+      "rol": "Gráficos AAA",
+      "tarea": "Subir el nivel gráfico de la ruta /3d (Three.js + KayKit CC0) hacia AAA sin romper el móvil"
     },
     {
       "color": "#0891b2",
@@ -29,8 +29,8 @@
       "mesa": 2,
       "nombre": "Clío",
       "proyecto": "reino-del-saber",
-      "rol": "Currículo y saberes",
-      "tarea": "Saberes de Lengua restantes y cobertura del temario oficial de Primaria (RD 157/2022)"
+      "rol": "Currículo Primaria",
+      "tarea": "Cobertura del temario oficial de Primaria (RD 157/2022): saberes sin tipo manipulativo y huecos de ciclo 3"
     },
     {
       "color": "#059669",
@@ -39,8 +39,8 @@
       "mesa": 3,
       "nombre": "Argos",
       "proyecto": "reino-del-saber",
-      "rol": "QA y verificación",
-      "tarea": "Esperando el veredicto de David en Android real: fluidez y nivel gráfico de la ruta /3d"
+      "rol": "QA móvil",
+      "tarea": "QA orgánica móvil de Lengua y Mates hasta la gema; fluidez y nivel gráfico en Android real"
     },
     {
       "color": "#d97706",
@@ -49,7 +49,7 @@
       "mesa": 4,
       "nombre": "Lira",
       "proyecto": "reino-del-saber",
-      "rol": "Música y audio",
+      "rol": "Música por zona",
       "tarea": "Música propia por zona (hoy todas comparten la misma música adaptativa)"
     },
     {
@@ -60,27 +60,107 @@
       "nombre": "Nodo",
       "proyecto": "reino-del-saber",
       "rol": "Datos y estado",
-      "tarea": "Datos de dominio por saber y repaso espaciado; también mantiene la foto de estado de esta oficina"
+      "tarea": "Guardado y estado: dominio por saber persistente y foto de la oficina al día"
     },
     {
       "color": "#db2777",
-      "estado": "descanso",
+      "estado": "trabajando",
       "id": "interfaz",
       "mesa": 6,
       "nombre": "Iris",
-      "proyecto": "cuerdas-aire",
-      "rol": "Interfaz",
-      "tarea": "En pausa: la v27 está en vivo y espera el veredicto de David en su móvil"
+      "proyecto": "reino-del-saber",
+      "rol": "Interfaz / HUD",
+      "tarea": "HUD e interfaz: héroe nunca invisible, texturas con acento de zona y legibilidad en móvil"
     },
     {
       "color": "#65a30d",
-      "estado": "descanso",
+      "estado": "trabajando",
       "id": "publicacion",
       "mesa": 7,
       "nombre": "Faro",
-      "proyecto": "astra-sakura",
+      "proyecto": "reino-del-saber",
       "rol": "Publicación",
-      "tarea": "En pausa: el mundo y el protagonista Sculta están en local, sin publicar ni aprobación conocida"
+      "tarea": "Publicación y verificación en vivo por hash de cada pieza del Reino"
+    },
+    {
+      "color": "#0d9488",
+      "estado": "trabajando",
+      "id": "zona-medio",
+      "mesa": 8,
+      "nombre": "Terra",
+      "proyecto": "reino-del-saber",
+      "rol": "Zonas Conocimiento del Medio",
+      "tarea": "Zona 3D de Conocimiento del Medio: biomas y ciclo del agua manipulativos dentro de la acción"
+    },
+    {
+      "color": "#9333ea",
+      "estado": "trabajando",
+      "id": "zona-ingles",
+      "mesa": 9,
+      "nombre": "Babel",
+      "proyecto": "reino-del-saber",
+      "rol": "Zonas Inglés",
+      "tarea": "Zona 3D de Inglés: vocabulario y escucha manipulativos, sin responder preguntas"
+    },
+    {
+      "color": "#ea580c",
+      "estado": "trabajando",
+      "id": "personajes",
+      "mesa": 10,
+      "nombre": "Mimo",
+      "proyecto": "reino-del-saber",
+      "rol": "Personajes y animación",
+      "tarea": "Personajes KayKit CC0: animaciones de ataque, recoger y siluetas por clase en /3d"
+    },
+    {
+      "color": "#0284c7",
+      "estado": "trabajando",
+      "id": "dominio",
+      "mesa": 11,
+      "nombre": "Eco",
+      "proyecto": "reino-del-saber",
+      "rol": "Dominio y repaso espaciado",
+      "tarea": "Dominio por saber con repaso espaciado: intervalos, evidencia de maestría y andamiaje que se retira"
+    },
+    {
+      "color": "#dc2626",
+      "estado": "trabajando",
+      "id": "rendimiento",
+      "mesa": 12,
+      "nombre": "Rayo",
+      "proyecto": "reino-del-saber",
+      "rol": "Rendimiento Android",
+      "tarea": "Rendimiento Android: presupuesto de draw calls, tiers de sombras y fluidez en móvil real"
+    },
+    {
+      "color": "#16a34a",
+      "estado": "trabajando",
+      "id": "accesibilidad",
+      "mesa": 13,
+      "nombre": "Alba",
+      "proyecto": "reino-del-saber",
+      "rol": "Accesibilidad",
+      "tarea": "Accesibilidad: contraste del HUD, tamaño táctil y lectura fácil para Primaria"
+    },
+    {
+      "color": "#ca8a04",
+      "estado": "trabajando",
+      "id": "game-feel",
+      "mesa": 14,
+      "nombre": "Chispa",
+      "proyecto": "reino-del-saber",
+      "rol": "Diversión / game feel",
+      "tarea": "Diversión y game feel: impacto, recompensas y ritmo del bucle estilo Diablo educativo"
+    },
+    {
+      "color": "#4f46e5",
+      "estado": "trabajando",
+      "id": "eso",
+      "mesa": 15,
+      "nombre": "Cumbre",
+      "proyecto": "reino-del-saber",
+      "rol": "Currículo ESO",
+      "tarea": "ESO: mapa de saberes (RD 217/2022) y progresión después de Primaria"
     }
   ],
   "proyectos": [
@@ -105,11 +185,11 @@
           "valor": 70
         }
       ],
-      "estado": "En vivo (raíz 2D y /3d con Mazmorra de Matemáticas, head 5c5a2093). La segunda zona 3D de Lengua, «Biblioteca Infinita», fue aprobada por David para publicar, pero su despliegue en vivo está por verificar: no darla por confirmada. En curso: zonas 3D de Conocimiento del Medio e Inglés, música por zona y saberes de Lengua restantes.",
+      "estado": "En vivo (raíz 2D y /3d con Mazmorra de Matemáticas y Biblioteca Infinita de Lengua, confirmada en vivo por hash/DOM según QA el 2026-12-31). En curso: zonas 3D de Conocimiento del Medio e Inglés, música por zona, saberes de Lengua restantes y enjambre ampliado a 16 especialistas.",
       "id": "reino-del-saber",
       "nombre": "Reino del Saber",
-      "siguientePaso": "Verificar el despliegue real de la Biblioteca Infinita y recoger el veredicto de David en Android real (fluidez y nivel gráfico) y, más adelante, prueba con niños",
-      "ultimaActividad": "2026-12-31 madrugada: KayKit publicado y verificado en /3d; Biblioteca Infinita aprobada para publicar, verificación en vivo pendiente",
+      "siguientePaso": "Recoger el veredicto de David en Android real (fluidez y nivel gráfico) y, más adelante, prueba con niños",
+      "ultimaActividad": "2026-12-31 madrugada: Biblioteca Infinita confirmada en vivo por QA; B1 currículo y B3 ESO/diversión terminados sin publicar; enjambre ampliado a 16 especialistas",
       "url": "https://reino-del-saber.vercel.app"
     },
     {

@@ -56,7 +56,7 @@ alimentacion-publica.vercel.app. Hojas de cálculo y SellerPack no tienen URL
       "estado": "trabajando | reunion | descanso",
       "tarea": "qué está haciendo, en una frase",
       "color": "#hex",
-      "mesa": "entero 0..7, único por agente"
+      "mesa": "entero 0..15, único por agente"
     }
   ],
   "proyectos": [
@@ -85,7 +85,7 @@ proyectos (push a main, despliegue automático en Vercel). Al editar:
    no consta, no se afirma (se escribe «por verificar» o se omite).
 2. Mantener los `id` estables: la web puede guardar posiciones o enlaces por
    id. Añadir proyectos/agentes nuevos con id nuevo, no reciclar.
-3. `mesa` entre 0 y 7 y sin repetir; `estado` solo uno de los tres valores;
+3. `mesa` entre 0 y 15 y sin repetir; `estado` solo uno de los tres valores;
    `valor` de diagrama entre 0 y 100.
 4. Validar antes de publicar: `python3 -m json.tool estado.json > /dev/null`
    (o `node -e "JSON.parse(require('fs').readFileSync('estado.json','utf8'))"`).
@@ -118,3 +118,12 @@ sesiones para que escriban ese latido, cuidar credenciales y no filtrar nada
 privado en un JSON público. Sin esa instrumentación, cualquier «en vivo»
 sería decoración. De momento no está hecho ni prometido: la foto fechada es
 el contrato.
+
+**Actualización 2026-12-31:** la vía real ya existe: Neon vía
+`/api/estado` (lectura pública) y `POST /api/eventos` protegido con
+`OFICINA_TOKEN`; `estado.json` queda como foto de reserva. Los eventos
+aceptan `etaMinutos` (cuenta atrás declarada) y `nombre`/`rol`/`color`/
+`mesa` para dar de alta o actualizar el catálogo de un agente; con
+`soloCatalogo:true` se actualiza el catálogo sin insertar evento ni pisar
+la tarea en curso. La planta tiene 16 mesas (0..15): enjambre de 16
+especialistas de Reino del Saber.

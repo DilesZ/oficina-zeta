@@ -1,8 +1,12 @@
 // POST /api/eventos — protegido con clave secreta en variable de entorno
 // OFICINA_TOKEN (cabecera x-oficina-token). Nada de secretos en el repo.
 // Cuerpo: {tipo, agenteId, proyectoId, estado, tarea, progreso, enlace,
-//          etaMinutos?, terminaEn?} — estimación declarada por el agente
-//          de cuándo termina su tarea actual (cuenta atrás en la oficina).
+//          etaMinutos?, terminaEn?, nombre?, rol?, color?, mesa?,
+//          soloCatalogo?} — estimación declarada por el agente de cuándo
+//          termina su tarea actual (cuenta atrás en la oficina).
+// nombre/rol/color/mesa actualizan el catálogo del agente (alta de nuevos
+// especialistas, cambio de rol o de mesa). Con soloCatalogo:true solo se
+// toca el catálogo y no se inserta evento: no pisa la tarea en curso.
 const { getSql, asegurarColumnas } = require('./_lib/db');
 
 const TIPOS = ['latido', 'tarea', 'progreso', 'fin'];
@@ -46,11 +50,22 @@ module.exports = async (req, res) => {
 
   try {
     await asegurarColumnas(sql);
-    // Alta perezosa del agente/proyecto si aún no existen en el catálogo.
+    // Alta perezosa del agente/proyecto si aún no existen en el catálogo;
+    // si el evento declara nombre/rol/color/mesa, el catálogo se actualiza
+    // solo en esos campos (los no declarados quedan como estaban).
+    const nombre = b.nombre ? String(b.nombre).slice(0, 60) : null;
+    const rol = b.rol ? String(b.rol).slice(0, 80) : null;
+    const color = b.color && /^#[0-9a-fA-F]{6}$/.test(b.color) ? b.color : null;
+    const mesa = Number.isInteger(b.mesa) ? Math.max(0, Math.min(63, b.mesa)) : null;
     await sql`insert into agentes (id, nombre, rol, color, mesa)
-              values (${b.agenteId}, ${b.nombre || b.agenteId}, ${b.rol || 'Agente'},
-                      ${b.color || '#5b3a9e'}, ${Number.isInteger(b.mesa) ? b.mesa : 0})
-              on conflict (id) do nothing`;
+              values (${b.agenteId}, ${nombre || b.agenteId}, ${rol || 'Agente'},
+                      ${color || '#5b3a9e'}, ${mesa ?? 0})
+              on conflict (id) do update set
+                nombre = coalesce(${nombre}, agentes.nombre),
+                rol = coalesce(${rol}, agentes.rol),
+                color = coalesce(${color}, agentes.color),
+                mesa = coalesce(${mesa}, agentes.mesa)`;
+    if (b.soloCatalogo) return res.status(200).json({ ok: true, catalogo: b.agenteId });
     if (b.proyectoId) {
       await sql`insert into proyectos (id, nombre)
                 values (${b.proyectoId}, ${b.proyectoId})

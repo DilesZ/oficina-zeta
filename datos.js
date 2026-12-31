@@ -1,6 +1,8 @@
 // Capa de datos enchufable de Oficina Zeta.
 // /api/estado lee de Neon; caída a estado.json. Refrescos en segundo plano:
 // nunca recargan la página ni muestran carga; solo avisan si el contenido
+// (timeout amplio, 10 s: en móviles lentos un timeout corto abortaba cada
+// refresco y el estado se quedaba congelado)
 // (agentes/proyectos) cambió de verdad, no por la marca de tiempo.
 //
 // Contrato de eventos (POST /api/eventos):
@@ -28,7 +30,7 @@ function guardarCache(estado) {
 export async function cargarEstado() {
   for (const url of FUENTES) {
     try {
-      const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+      const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       if (!r.ok) continue;
       const datos = await r.json();
       if (datos && Array.isArray(datos.agentes) && Array.isArray(datos.proyectos)) {
