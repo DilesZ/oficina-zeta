@@ -1,5 +1,12 @@
 // Oficina Zeta — oficina 3D caminable (Three.js, todo procedural, sin assets externos).
-// API: iniciarOficina({canvas, estado, onSeleccion}) -> {teletransportar, setPaseoAuto, actualizarEstado, dispose, info}
+// API: iniciarOficina({canvas, estado, onSeleccion})
+//   -> {teletransportar, setPaseoAuto, actualizarEstado, actualizarPersonas,
+//       setNombrePropio, dispose, info}
+// actualizarPersonas(personas, miId): presencia humana remota,
+//   personas = [{id,nombre,x,z,yaw,sala,micro,hablando,rol}] (máx. ~24, sin miId).
+// Tercera persona estilo MMO: avatar propio visible con nombre flotante
+// (setNombrePropio, «Invitado» por defecto), cámara detrás con zoom
+// (rueda/pellizco, distancia 0 = primera persona) y acortado ante paredes.
 // estado: {agentes:[{id,nombre,rol,proyecto,estado,tarea,color,mesa}],
 //          proyectos:[{id,nombre,color,diagrama:[{etiqueta,valor}]}]}
 // onSeleccion(tipo, datos): tipo 'agente'|'proyecto', datos = objeto original de estado.
@@ -175,6 +182,42 @@ function crearNombre(agente) {
   info.cuentaTexto = dibujarNombre(info, agente);
   return info;
 }
+// Nombre flotante de persona humana: misma pastilla que los agentes, con
+// punto de color propio, icono de micro (activo o silenciado) y rol opcional.
+// Todo va en el sprite: cero draw calls extra por los indicadores.
+function dibujarNombrePersona(info, persona, color) {
+  const x = info.ctx; x.clearRect(0, 0, 320, 128);
+  const hablando = !!persona.hablando;
+  x.fillStyle = 'rgba(24,20,38,.85)'; redondeado(x, 30, 4, 260, 54, 27); x.fill();
+  if (hablando) { x.strokeStyle = '#22c55e'; x.lineWidth = 3.5; redondeado(x, 30, 4, 260, 54, 27); x.stroke(); }
+  x.fillStyle = color; x.beginPath(); x.arc(60, 31, 11, 0, 7); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 2.5; x.beginPath(); x.arc(60, 31, 11, 0, 7); x.stroke();
+  const conMicro = persona.micro !== undefined && persona.micro !== null;
+  x.fillStyle = '#fff'; x.font = '700 28px system-ui,sans-serif'; x.textAlign = 'center';
+  x.fillText(recorta(persona.nombre || 'Invitado', conMicro ? 12 : 14), conMicro ? 166 : 178, 41);
+  if (conMicro) {
+    // micrófono vectorial a la derecha de la pastilla
+    const mx = 262, my = 31, activo = !!persona.micro;
+    x.strokeStyle = x.fillStyle = hablando ? '#4ade80' : activo ? '#f8fafc' : '#94a3b8';
+    x.lineWidth = 3; x.lineCap = 'round';
+    redondeado(x, mx - 5, my - 13, 10, 18, 5); x.fill();
+    x.beginPath(); x.arc(mx, my - 1, 10, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke();
+    x.beginPath(); x.moveTo(mx, my + 9); x.lineTo(mx, my + 15); x.stroke();
+    x.beginPath(); x.moveTo(mx - 6, my + 15); x.lineTo(mx + 6, my + 15); x.stroke();
+    if (!activo) { x.strokeStyle = '#f87171'; x.lineWidth = 3.5; x.beginPath(); x.moveTo(mx - 11, my + 13); x.lineTo(mx + 11, my - 15); x.stroke(); }
+  }
+  let base = 58;
+  if (persona.rol) {
+    x.fillStyle = 'rgba(24,20,38,.72)'; redondeado(x, 86, 64, 148, 32, 16); x.fill();
+    x.fillStyle = '#e2e8f0'; x.font = '600 19px system-ui,sans-serif';
+    x.fillText(recorta(persona.rol, 16), 160, 86);
+    base = 96;
+  }
+  x.fillStyle = 'rgba(24,20,38,.85)'; x.beginPath();
+  x.moveTo(148, base); x.lineTo(172, base); x.lineTo(160, base + 18);
+  x.closePath(); x.fill();
+  x.textAlign = 'left'; info.tex.needsUpdate = true;
+}
 function dibujarBurbuja(b, texto) {
   const x = b.ctx; x.clearRect(0, 0, 384, 128);
   x.fillStyle = 'rgba(255,252,244,.96)'; redondeado(x, 8, 6, 368, 92, 24); x.fill();
@@ -249,10 +292,10 @@ const PIZARRAS = [
   { x: 2.2, z: -4.6, ry: Math.PI / 2, frente: [3.9, -4.6] },
 ];
 const SALAS = {
-  'entrada': { pos: [-5, 8.6], yaw: 0, pitch: -0.04 },
+  'entrada': { pos: [-4.2, 8.4], yaw: 0, pitch: -0.04 }, // hueco para la cámara 3ª persona, sin sofá delante
   'open-space': { pos: [-6, 5.2], yaw: 0.1, pitch: -0.08 },
   'proyectos': { pos: [8, -1.7], yaw: 0, pitch: -0.03 },
-  'reuniones': { pos: [3.7, 5], yaw: -Math.PI / 2, pitch: -0.08 },
+  'reuniones': { pos: [4.6, 5], yaw: -Math.PI / 2, pitch: -0.08 }, // lejos del tabique: cámara detrás sin acortar tanto
   'cafe': { pos: [-7.4, -6.35], yaw: 0.55, pitch: -0.05 },
 };
 
@@ -302,8 +345,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   const matMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.55 });
   const matLuz = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const mate = new Cubo(), plano = new Cubo(), metal = new Cubo(), luz = new Cubo();
-  const colisiones = []; // AABB {x0,x1,z0,z1}
-  const col = (x, z, hw, hd) => colisiones.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd });
+  const colisiones = []; // AABB {x0,x1,z0,z1,altura} (altura: para la cámara 3ª persona)
+  const col = (x, z, hw, hd, altura = 1.0) => colisiones.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, altura });
   const clicables = [];
   const pantallas = [];
   const pizarrasVivas = []; // {mesh, proyecto, frente:Vector3, normal:Vector3, ultimoAviso}
@@ -354,8 +397,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   mate.caja(28, 0.16, 0.06, 0, 0.08, 9.97, { color: ZOCALO }); mate.caja(0.06, 0.16, 20, 13.97, 0.08, 0, { color: ZOCALO });
 
   // tabiques: vertical x=2 (puertas a proyectos z≈-1.5 y reuniones z≈3.7), horizontal z=0 este (puerta x≈9.7)
-  const tabiqueV = (z0, z1) => { const d = z1 - z0; pared(0.18, 3.45, d, 2, 1.72, (z0 + z1) / 2, '#ead9bd'); col(2, (z0 + z1) / 2, 0.16, d / 2); };
-  const tabiqueH = (x0, x1) => { const w = x1 - x0; pared(w, 3.45, 0.18, (x0 + x1) / 2, 1.72, 0, '#ead9bd'); col((x0 + x1) / 2, 0, w / 2, 0.16); };
+  const tabiqueV = (z0, z1) => { const d = z1 - z0; pared(0.18, 3.45, d, 2, 1.72, (z0 + z1) / 2, '#ead9bd'); col(2, (z0 + z1) / 2, 0.16, d / 2, 3.45); };
+  const tabiqueH = (x0, x1) => { const w = x1 - x0; pared(w, 3.45, 0.18, (x0 + x1) / 2, 1.72, 0, '#ead9bd'); col((x0 + x1) / 2, 0, w / 2, 0.16, 3.45); };
   tabiqueV(-10, -2.3); tabiqueV(-0.7, 2.9); tabiqueV(4.5, 10);
   tabiqueH(2, 8.9); tabiqueH(10.5, 14);
   for (const [x, z, ry] of [[2, -1.5, Math.PI / 2], [2, 3.7, Math.PI / 2], [9.7, 0, 0]]) { // marcos de puerta
@@ -434,7 +477,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     mate.caja(0.54, 0.68, 0.09, mesa.x, 0.92, sz + 0.27, { color: acento, rx: 0.1 });
     metal.cil(0.035, 0.035, 0.42, mesa.x, 0.24, sz, { color: '#45404e' });
     for (let r = 0; r < 5; r++) { const a = r / 5 * Math.PI * 2; metal.caja(0.34, 0.04, 0.06, mesa.x + Math.cos(a) * 0.17, 0.05, sz + Math.sin(a) * 0.17, { color: '#45404e', ry: -a }); }
-    col(mesa.x, mesa.z, 1.05, 0.55); col(mesa.x, sz, 0.34, 0.4);
+    col(mesa.x, mesa.z, 1.05, 0.55, 1.5); col(mesa.x, sz, 0.34, 0.4, 1.26);
   });
 
   // ----- pizarras de proyecto -----
@@ -497,7 +540,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     for (const dx of [-1.18, 1.18]) { [px, pz] = rot(dx, 0); mate.caja(0.26, 0.62, 1.0, px, 0.52, pz, { color, ry }); }
     for (const dx of [-0.58, 0.58]) { [px, pz] = rot(dx, -0.08); mate.caja(1.05, 0.16, 0.78, px, 0.6, pz, { color: '#f2ddba', ry }); }
     for (const [dx, col2] of [[-0.85, '#e11d48'], [0.85, '#0891b2']]) { [px, pz] = rot(dx, 0.24); mate.caja(0.42, 0.42, 0.14, px, 0.78, pz, { color: col2, ry, rz: 0.12 }); }
-    col(x, z, Math.abs(c) > 0.5 ? 1.35 : 0.6, Math.abs(c) > 0.5 ? 0.6 : 1.35);
+    col(x, z, Math.abs(c) > 0.5 ? 1.35 : 0.6, Math.abs(c) > 0.5 ? 0.6 : 1.35, 1.15);
   };
   sofa(-10.9, -8.55, Math.PI, '#2e6f6a');        // respaldo al norte, mira al sur
   sofa(-6.2, 7.9, 0, '#5b4a8a');                 // lounge de entrada, respaldo al sur, mira al norte
@@ -521,7 +564,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   for (let i = 0; i < 5; i++) mate.cil(0.045, 0.04, 0.1, -13.5, 1.03, -6.85 + i * 0.16, { color: PALETA[i % PALETA.length] });
   mate.caja(0.55, 1.5, 0.6, -13.6, 0.75, -5.55, { color: '#d8dee6' });            // neverita
   metal.caja(0.04, 0.5, 0.05, -13.3, 1.05, -5.35, { color: '#8a93a3' });
-  col(-13.55, -7.6, 0.45, 1.7); col(-13.6, -5.55, 0.35, 0.35);
+  col(-13.55, -7.6, 0.45, 1.7, 1.65); col(-13.6, -5.55, 0.35, 0.35, 1.5);
   // taburetes altos junto a la ventana norte
   for (const x of [-9.3, -8.4]) {
     mate.cil(0.24, 0.24, 0.07, x, 0.78, -9.35, { color: '#d97706', seg: 18 });
@@ -547,7 +590,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         dx += w + 0.012;
       }
     }
-    col(x, z, Math.abs(c) > 0.5 ? 1.35 : 0.25, Math.abs(c) > 0.5 ? 0.25 : 1.35);
+    col(x, z, Math.abs(c) > 0.5 ? 1.35 : 0.25, Math.abs(c) > 0.5 ? 0.25 : 1.35, 2.1);
   };
   estanteria(-11.2, 9.72, 0); estanteria(0.2, 9.72, 0);
   for (let i = 0; i < 3; i++) {
@@ -648,13 +691,247 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     };
   });
 
+  // ----- personas humanas (presencia remota) -----
+  // Avatar simple y bonito en 2 draw calls (cuerpo fusionado con color por
+  // vértice + sprite de nombre); el anillo de «hablando» es el tercero y solo
+  // se dibuja mientras habla. Material y geometría del anillo compartidos.
+  const MAX_PERSONAS = 24;
+  const personasVivas = new Map(); // id -> avatar
+  const matPersona = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+  const geoAnillo = new THREE.RingGeometry(0.34, 0.44, 36);
+
+  function crearPersona(datos) {
+    const rnd = semilla('persona-' + datos.id);
+    const color = PALETA[Math.floor(rnd() * PALETA.length)];
+    const pielHex = PIELES[Math.floor(rnd() * PIELES.length)];
+    const peloHex = PELOS[Math.floor(rnd() * PELOS.length)];
+    const pantalonHex = ['#334155', '#3f3a52', '#5b4636', '#263238'][Math.floor(rnd() * 4)];
+    const grupo = new THREE.Group();
+    const cuerpo = new THREE.Group(); grupo.add(cuerpo);
+    const cubo = new Cubo();
+    // piernas + zapatos (de pie, mirando a -Z como los agentes)
+    for (const lado of [-1, 1]) {
+      cubo.add(new THREE.CapsuleGeometry(0.085, 0.42, 5, 10), 0.11 * lado, 0.42, 0, { color: pantalonHex });
+      cubo.caja(0.13, 0.08, 0.26, 0.11 * lado, 0.04, -0.05, { color: '#f5efe2' });
+      // brazos ligeramente separados, manga + mano
+      cubo.add(new THREE.CapsuleGeometry(0.07, 0.34, 5, 10), 0.30 * lado, 0.92, 0, { color, rz: lado * 0.16 });
+      cubo.esf(0.065, 0.345 * lado, 0.66, 0, { color: pielHex, seg: 12 });
+    }
+    // torso cápsula + cuello + cabeza con pelo y cara, todo en una malla
+    cubo.add(new THREE.CapsuleGeometry(0.215, 0.34, 6, 14), 0, 0.94, 0, { color });
+    cubo.cil(0.075, 0.09, 0.14, 0, 1.24, 0, { color: pielHex });
+    cubo.esf(0.205, 0, 1.44, 0, { color: pielHex, seg: 18 });
+    cubo.add(new THREE.SphereGeometry(0.215, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      0, 1.465, 0.018, { color: peloHex, rx: -0.18 });
+    if (rnd() < 0.33) cubo.esf(0.1, 0, 1.64, 0.13, { color: peloHex }); // moño
+    for (const dx of [-0.075, 0.075]) {
+      cubo.esf(0.026, dx, 1.455, -0.188, { color: '#26221f', seg: 10 });
+      cubo.esf(0.038, dx * 1.75, 1.385, -0.165, { color: '#f2a08c', seg: 10, sz: 0.4 });
+    }
+    cubo.add(new THREE.TorusGeometry(0.045, 0.011, 8, 14, Math.PI), 0, 1.385, -0.19, { color: '#26221f', rz: Math.PI });
+    // insignia de color en el pecho, como los agentes
+    cubo.esf(0.045, 0.11, 1.08, -0.19, { color: '#ffffff', seg: 10 });
+    const malla = cubo.construir(matPersona, sombras); cuerpo.add(malla);
+    // anillo de «hablando» a los pies (oculto si no habla)
+    const anillo = new THREE.Mesh(geoAnillo, new THREE.MeshBasicMaterial({
+      color: '#22c55e', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    }));
+    anillo.rotation.x = -Math.PI / 2; anillo.position.y = 0.03; anillo.visible = false;
+    grupo.add(anillo);
+    // nombre flotante
+    const [nc, nctx] = lienzo(320, 128);
+    const nombreInfo = { c: nc, ctx: nctx, tex: textura(nc) };
+    dibujarNombrePersona(nombreInfo, datos, color);
+    const nombre = new THREE.Sprite(new THREE.SpriteMaterial({ map: nombreInfo.tex, transparent: true, depthWrite: false }));
+    nombre.scale.set(1.05, 0.42, 1); nombre.position.y = 1.95; grupo.add(nombre);
+    grupo.position.set(datos.x, 0, datos.z);
+    grupo.rotation.y = datos.yaw;
+    scene.add(grupo);
+    return {
+      id: datos.id, grupo, cuerpo, malla, anillo, nombre, nombreInfo, color,
+      destino: { x: datos.x, z: datos.z, yaw: datos.yaw },
+      firma: '', hablando: false, fase: rnd() * Math.PI * 2,
+    };
+  }
+
+  function quitarPersona(av) {
+    scene.remove(av.grupo);
+    av.malla.geometry.dispose(); // material compartido: se libera en dispose()
+    av.anillo.material.dispose(); // geometría del anillo compartida
+    av.nombre.material.map.dispose();
+    av.nombre.material.dispose();
+  }
+
+  // Crea/actualiza/quita avatares según la lista recibida. No se renderiza a
+  // miId (eres tú) y se aceptan como máximo MAX_PERSONAS.
+  function actualizarPersonas(personas, miId) {
+    if (destruido) return;
+    const lista = Array.isArray(personas) ? personas : [];
+    const vistos = new Set();
+    for (const p of lista) {
+      if (!p || p.id === undefined || p.id === null || p.id === miId) continue;
+      const id = String(p.id);
+      if (vistos.has(id)) continue;
+      if (vistos.size >= MAX_PERSONAS) break;
+      vistos.add(id);
+      const previo = personasVivas.get(id);
+      const datos = {
+        id,
+        nombre: p.nombre, rol: p.rol, micro: p.micro, hablando: !!p.hablando,
+        x: clamp(Number.isFinite(+p.x) ? +p.x : (previo ? previo.destino.x : 0), -13.8, 13.8),
+        z: clamp(Number.isFinite(+p.z) ? +p.z : (previo ? previo.destino.z : 0), -9.8, 9.8),
+        yaw: Number.isFinite(+p.yaw) ? +p.yaw : (previo ? previo.destino.yaw : 0),
+      };
+      const av = previo || crearPersona(datos);
+      if (!previo) personasVivas.set(id, av);
+      av.destino.x = datos.x; av.destino.z = datos.z; av.destino.yaw = datos.yaw;
+      av.hablando = datos.hablando;
+      av.anillo.visible = datos.hablando;
+      const firma = [datos.nombre || '', datos.rol || '', datos.micro, datos.hablando].join('|');
+      if (firma !== av.firma) { av.firma = firma; dibujarNombrePersona(av.nombreInfo, datos, av.color); }
+    }
+    for (const [id, av] of personasVivas) {
+      if (!vistos.has(id)) { quitarPersona(av); personasVivas.delete(id); }
+    }
+  }
+
+  // Interpolación suave hacia el destino en cada fotograma (sin saltos):
+  // factor exponencial independiente de los FPS.
+  function animarPersonas(dt, t) {
+    if (!personasVivas.size) return;
+    const kPos = 1 - Math.exp(-dt * 7);
+    const kYaw = 1 - Math.exp(-dt * 9);
+    for (const av of personasVivas.values()) {
+      const g = av.grupo;
+      const dx = av.destino.x - g.position.x, dz = av.destino.z - g.position.z;
+      g.position.x += dx * kPos;
+      g.position.z += dz * kPos;
+      g.rotation.y += anguloCorto(g.rotation.y, av.destino.yaw) * kYaw;
+      const distancia = Math.hypot(dx, dz);
+      // balanceo al caminar + respiración suave en reposo
+      const caminando = clamp(distancia * 2.2, 0, 1);
+      av.cuerpo.position.y = Math.abs(Math.sin(t * 8.5 + av.fase)) * 0.045 * caminando
+        + Math.sin(t * 1.8 + av.fase) * 0.008;
+      av.cuerpo.rotation.z = Math.sin(t * 8.5 + av.fase) * 0.035 * caminando;
+      if (av.hablando) {
+        const pulso = 1 + Math.sin(t * 6 + av.fase) * 0.13;
+        av.anillo.scale.set(pulso, pulso, 1);
+        av.anillo.material.opacity = 0.65 + Math.sin(t * 6 + av.fase) * 0.25;
+      }
+    }
+  }
+
   // ----- jugador / cámara -----
-  const jugador = { pos: new THREE.Vector3(-5, 1.6, 8.6), yaw: 0, pitch: -0.04, vel: new THREE.Vector3(), bob: 0 };
+  const jugador = { pos: new THREE.Vector3(-4.2, 1.6, 8.4), yaw: 0, pitch: -0.04, vel: new THREE.Vector3(), bob: 0 };
   let paseoAuto = false, indicePaseo = 0, esperaPaseo = 0;
   let transicion = null; // {t, dur, dePos, aPos, deYaw, aYaw, dePitch, aPitch}
   const teclas = new Set();
   const joystickVec = { x: 0, y: 0, activo: false };
   let destruido = false;
+
+  // ----- avatar propio (tercera persona, estilo MMO) -----
+  // Brazos y piernas con pivote para balancearlos al andar; torso+cabeza
+  // fusionados. No es clicable: los clics lo atraviesan y llegan a las fichas.
+  const COLOR_PROPIO = '#e11d48';
+  let nombrePropio = 'Invitado';
+  const avatarPropio = (() => {
+    const grupo = new THREE.Group();
+    const cuerpo = new THREE.Group(); grupo.add(cuerpo);
+    const pielHex = '#f2c79b', peloHex = '#2b2118';
+    const cubo = new Cubo();
+    cubo.add(new THREE.CapsuleGeometry(0.215, 0.34, 6, 14), 0, 0.94, 0, { color: COLOR_PROPIO });
+    cubo.cil(0.075, 0.09, 0.14, 0, 1.24, 0, { color: pielHex });
+    cubo.esf(0.045, 0.11, 1.08, -0.19, { color: '#fbbf24', seg: 10 }); // insignia dorada
+    const torso = cubo.construir(matPersona, sombras); cuerpo.add(torso);
+    const cabeza = new THREE.Group(); cabeza.position.y = 1.44; cuerpo.add(cabeza);
+    const cuboCabeza = new Cubo();
+    cuboCabeza.esf(0.205, 0, 0, 0, { color: pielHex, seg: 18 });
+    cuboCabeza.add(new THREE.SphereGeometry(0.215, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      0, 0.025, 0.018, { color: peloHex, rx: -0.18 });
+    for (const dx of [-0.075, 0.075]) {
+      cuboCabeza.esf(0.026, dx, 0.015, -0.188, { color: '#26221f', seg: 10 });
+      cuboCabeza.esf(0.038, dx * 1.75, -0.055, -0.165, { color: '#f2a08c', seg: 10, sz: 0.4 });
+    }
+    cuboCabeza.add(new THREE.TorusGeometry(0.045, 0.011, 8, 14, Math.PI), 0, -0.055, -0.19, { color: '#26221f', rz: Math.PI });
+    cabeza.add(cuboCabeza.construir(matPersona, sombras));
+    const hacerBrazo = lado => {
+      const pivote = new THREE.Group(); pivote.position.set(0.27 * lado, 1.14, 0);
+      const c = new Cubo();
+      c.add(new THREE.CapsuleGeometry(0.07, 0.34, 5, 10), 0, -0.24, 0, { color: COLOR_PROPIO });
+      c.esf(0.065, 0, -0.5, 0, { color: pielHex, seg: 12 });
+      pivote.add(c.construir(matPersona, sombras));
+      pivote.rotation.z = lado * 0.14; cuerpo.add(pivote); return pivote;
+    };
+    const hacerPierna = lado => {
+      const pivote = new THREE.Group(); pivote.position.set(0.11 * lado, 0.8, 0);
+      const c = new Cubo();
+      c.add(new THREE.CapsuleGeometry(0.085, 0.5, 5, 10), 0, -0.38, 0, { color: '#334155' });
+      c.caja(0.13, 0.08, 0.26, 0, -0.76, -0.05, { color: '#f5efe2' });
+      pivote.add(c.construir(matPersona, false));
+      grupo.add(pivote); return pivote;
+    };
+    const brazoL = hacerBrazo(-1), brazoR = hacerBrazo(1);
+    const piernaL = hacerPierna(-1), piernaR = hacerPierna(1);
+    // anillo dorado a los pies: te identifica entre los amigos
+    const anillo = new THREE.Mesh(geoAnillo, new THREE.MeshBasicMaterial({
+      color: '#f59e0b', transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    }));
+    anillo.rotation.x = -Math.PI / 2; anillo.position.y = 0.03; grupo.add(anillo);
+    // nombre de usuario flotante sobre la cabeza
+    const [nc, nctx] = lienzo(320, 128);
+    const nombreInfo = { c: nc, ctx: nctx, tex: textura(nc) };
+    dibujarNombrePersona(nombreInfo, { nombre: nombrePropio }, COLOR_PROPIO);
+    const nombre = new THREE.Sprite(new THREE.SpriteMaterial({ map: nombreInfo.tex, transparent: true, depthWrite: false }));
+    nombre.scale.set(1.05, 0.42, 1); nombre.position.y = 1.98; grupo.add(nombre);
+    grupo.position.set(jugador.pos.x, 0, jugador.pos.z);
+    grupo.rotation.y = jugador.yaw;
+    scene.add(grupo);
+    return { grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, anillo, nombre, nombreInfo, yaw: jugador.yaw, fase: 0, amplitud: 0 };
+  })();
+
+  function setNombrePropio(nombre) {
+    const limpio = String(nombre || '').trim();
+    nombrePropio = limpio || 'Invitado';
+    dibujarNombrePersona(avatarPropio.nombreInfo, { nombre: nombrePropio }, COLOR_PROPIO);
+  }
+
+  // ----- cámara en tercera persona -----
+  const CAM_DIST_MIN = 0, CAM_DIST_MAX = 6.5;
+  let camDistObjetivo = 3.4; // zoom pedido (rueda/pellizco)
+  let camDistSuave = 3.4; // distancia efectiva, suavizada y acortada por paredes
+  const camObjetivo = new THREE.Vector3(jugador.pos.x, 1.42, jugador.pos.z); // punto seguido, suavizado
+
+  // Distancia máxima sin atravesar paredes/muebles altos: rayo 2D contra las
+  // AABB de colisión (solo bloquean si la cámara pasaría por debajo de su
+  // altura, para que mesas y sofás no la empujen) y contra los límites de la planta.
+  function distanciaCamaraPermitida(objetivo, dir, distMax) {
+    let permitida = distMax;
+    for (const c of colisiones) {
+      const x0 = c.x0 - 0.12, x1 = c.x1 + 0.12, z0 = c.z0 - 0.12, z1 = c.z1 + 0.12;
+      let t0 = 0, t1 = permitida;
+      for (const [o, d, lo, hi] of [[objetivo.x, dir.x, x0, x1], [objetivo.z, dir.z, z0, z1]]) {
+        if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) { t0 = 1; t1 = 0; break; } }
+        else {
+          let ta = (lo - o) / d, tb = (hi - o) / d;
+          if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+          t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+          if (t0 > t1) break;
+        }
+      }
+      if (t0 <= t1 && t0 > 0.05 && objetivo.y + dir.y * t0 < (c.altura || 1.0)) permitida = Math.min(permitida, t0 - 0.15);
+    }
+    // límites de la planta (paredes exteriores)
+    for (const [o, d, lim] of [[objetivo.x, dir.x, 13.8], [objetivo.z, dir.z, 9.8]]) {
+      if (Math.abs(d) > 1e-6) {
+        const t = ((d > 0 ? lim : -lim) - o) / d;
+        if (t > 0) permitida = Math.min(permitida, t - 0.15);
+      }
+    }
+    // ni bajo el suelo ni sobre el techo
+    if (dir.y > 0.01) permitida = Math.min(permitida, (3.15 - objetivo.y) / dir.y);
+    if (dir.y < -0.01) permitida = Math.min(permitida, (0.3 - objetivo.y) / dir.y);
+    return clamp(permitida, Math.min(0.3, distMax), distMax);
+  }
 
   const PASEO = [
     { pos: [-5, 8.6], mira: [-6, 1.2, 0], espera: 1.2 },
@@ -729,21 +1006,44 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   window.addEventListener('keyup', alSoltarTecla);
   window.addEventListener('blur', alPerderFoco);
   canvas.style.touchAction = 'none';
+  const punteros = new Map(); // pointerId -> {x,y} sobre el lienzo (pellizco)
+  let pellizco = null; // {dist0, cam0}
+  const distanciaPunteros = () => {
+    const [a, b] = [...punteros.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
   const alBajar = e => {
-    arrastre = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), movido: 0 };
+    punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
     if (e.pointerType === 'touch') mostrarJoystick();
+    if (punteros.size === 2) { // segundo dedo: empieza el pellizco, no gira ni hace clic
+      pellizco = { dist0: Math.max(1, distanciaPunteros()), cam0: camDistObjetivo };
+      arrastre = null;
+      return;
+    }
+    if (punteros.size > 2) return;
+    arrastre = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), movido: 0 };
   };
   const alMover = e => {
+    if (punteros.has(e.pointerId)) punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pellizco && punteros.size >= 2) {
+      const ratio = pellizco.dist0 / Math.max(1, distanciaPunteros());
+      // desde primera persona (0) el zoom multiplicativo no despegaría
+      const base = ratio > 1 ? Math.max(pellizco.cam0, 0.45) : pellizco.cam0;
+      camDistObjetivo = clamp(base * ratio, CAM_DIST_MIN, CAM_DIST_MAX);
+      return;
+    }
     if (!arrastre || e.pointerId !== arrastre.id) return;
     const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
     arrastre.x = e.clientX; arrastre.y = e.clientY;
     arrastre.movido += Math.abs(dx) + Math.abs(dy);
     if (arrastre.movido > 6) { cancelarPaseo(); transicion = null; }
     jugador.yaw -= dx * 0.0034;
-    jugador.pitch = clamp(jugador.pitch - dy * 0.0034, -1.15, 1.15);
+    jugador.pitch = clamp(jugador.pitch - dy * 0.0034, -0.85, 0.6);
   };
   const alSubir = e => {
+    punteros.delete(e.pointerId);
+    if (punteros.size < 2) pellizco = null;
     if (!arrastre || e.pointerId !== arrastre.id) return;
     const fueClic = arrastre.movido < 7 && performance.now() - arrastre.t < 500;
     arrastre = null;
@@ -757,13 +1057,26 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       if (sel) avisar(sel.tipo, sel.datos);
     }
   };
-  const alCancelar = () => { arrastre = null; };
+  const alCancelar = e => {
+    if (e) punteros.delete(e.pointerId);
+    if (punteros.size < 2) pellizco = null;
+    arrastre = null;
+  };
   const sinMenu = e => e.preventDefault();
+  const alRueda = e => { // zoom de la cámara en tercera persona
+    e.preventDefault();
+    const paso = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+    // desde primera persona (0) el zoom multiplicativo no despegaría
+    const base = paso > 0 ? Math.max(camDistObjetivo, 0.45) : camDistObjetivo;
+    camDistObjetivo = clamp(base * Math.exp(paso * 0.0012), CAM_DIST_MIN, CAM_DIST_MAX);
+    if (camDistObjetivo < 0.05) camDistObjetivo = 0;
+  };
   canvas.addEventListener('pointerdown', alBajar);
   canvas.addEventListener('pointermove', alMover);
   canvas.addEventListener('pointerup', alSubir);
   canvas.addEventListener('pointercancel', alCancelar);
   canvas.addEventListener('contextmenu', sinMenu);
+  canvas.addEventListener('wheel', alRueda, { passive: false });
 
   // ----- joystick virtual (solo táctil) -----
   const joyBase = document.createElement('div');
@@ -952,6 +1265,61 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     }
   }
 
+  // Avatar propio + cámara detrás: orientación según el movimiento (en reposo
+  // conserva la última, para poder orbitar y verte la cara; en paseo/teletransporte
+  // sigue a la mirada), balanceo de brazos/piernas y seguimiento suavizado.
+  function actualizarAvatarYCamara(dt, t, desplazamiento) {
+    const av = avatarPropio;
+    const velocidad = dt > 0 ? Math.hypot(desplazamiento.x, desplazamiento.z) / dt : 0;
+    let yawMeta = av.yaw;
+    if (velocidad > 0.35) yawMeta = Math.atan2(-desplazamiento.x, -desplazamiento.z);
+    else if (transicion || paseoAuto) yawMeta = jugador.yaw;
+    av.yaw += anguloCorto(av.yaw, yawMeta) * Math.min(1, dt * (velocidad > 0.35 ? 11 : 5));
+    av.grupo.position.set(jugador.pos.x, 0, jugador.pos.z);
+    av.grupo.rotation.y = av.yaw;
+    const amplitudMeta = clamp(velocidad / 2.8, 0, 1);
+    av.amplitud += (amplitudMeta - av.amplitud) * Math.min(1, dt * 8);
+    // velocidad acotada: en un teletransporte lejano no debe patinar
+    if (av.amplitud > 0.02) av.fase += dt * (4 + Math.min(velocidad, 5.5) * 2.2) * clamp(av.amplitud * 3, 0, 1);
+    const balanceo = Math.sin(av.fase) * 0.62 * av.amplitud;
+    const reposo = Math.sin(t * 1.8) * 0.04 * (1 - av.amplitud);
+    av.brazoL.rotation.x = balanceo + reposo;
+    av.brazoR.rotation.x = -balanceo - reposo;
+    av.piernaL.rotation.x = -balanceo * 1.05;
+    av.piernaR.rotation.x = balanceo * 1.05;
+    av.cuerpo.position.y = Math.abs(Math.cos(av.fase)) * 0.05 * av.amplitud
+      + Math.sin(t * 1.8) * 0.008 * (1 - av.amplitud);
+    av.cuerpo.rotation.x = -0.07 * av.amplitud;
+    av.cabeza.rotation.x = jugador.pitch * 0.3 + 0.05 * av.amplitud;
+    const pulso = 1 + Math.sin(t * 2.4) * 0.04;
+    av.anillo.scale.set(pulso, pulso, 1);
+    av.anillo.material.opacity = 0.62 + Math.sin(t * 2.4) * 0.14;
+
+    // cámara: sigue un objetivo suavizado, se acorta ante paredes (rápido al
+    // acortar para no atravesarlas, suave al alejarse de nuevo)
+    camObjetivo.lerp(new THREE.Vector3(jugador.pos.x, 1.42, jugador.pos.z), 1 - Math.exp(-dt * 14));
+    const elevacion = clamp(-jugador.pitch + 0.30, -0.12, 1.02);
+    const dir = new THREE.Vector3(
+      Math.sin(jugador.yaw) * Math.cos(elevacion),
+      Math.sin(elevacion),
+      Math.cos(jugador.yaw) * Math.cos(elevacion));
+    const permitida = camDistObjetivo <= 0.01 ? 0 : distanciaCamaraPermitida(camObjetivo, dir, camDistObjetivo);
+    const kDist = 1 - Math.exp(-dt * (permitida < camDistSuave ? 25 : 7));
+    camDistSuave += (permitida - camDistSuave) * kDist;
+    if (Math.abs(camDistSuave - permitida) < 0.005) camDistSuave = permitida;
+    camera.position.copy(camObjetivo).addScaledVector(dir, camDistSuave);
+    const frente = new THREE.Vector3(
+      -Math.sin(jugador.yaw) * Math.cos(jugador.pitch),
+      Math.sin(jugador.pitch),
+      -Math.cos(jugador.yaw) * Math.cos(jugador.pitch));
+    camera.lookAt(camObjetivo.clone().addScaledVector(frente, clamp(camDistSuave * 0.38, 0, 1.6)));
+    // con zoom a primera persona el avatar se oculta para no tapar la vista;
+    // el nombre se encoge con la cámara cerca para que no se salga de pantalla
+    av.grupo.visible = camDistSuave > 0.55;
+    const escalaNombre = clamp(camDistSuave / 2.6, 0.4, 1);
+    av.nombre.scale.set(1.05 * escalaNombre, 0.42 * escalaNombre, 1);
+  }
+
   // ----- bucle principal -----
   const reloj = new THREE.Clock();
   let raf = 0, tiempoPantalla = 0, indicePantalla = 0;
@@ -963,6 +1331,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
 
     if (t > proximoPaseoAgente) lanzarPaseoAgente(t);
     for (const ag of agentes) actualizarAgente(ag, dt, t);
+    animarPersonas(dt, t);
+    const posAnterior = jugador.pos.clone();
     // pantallas vivas: se redibuja una cada 0,45 s (cursor + scroll de código)
     tiempoPantalla += dt;
     if (tiempoPantalla > 0.45 && pantallas.length) {
@@ -1018,9 +1388,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       resolverColisiones(jugador.pos);
     }
 
-    const balanceo = Math.sin(jugador.bob) * 0.022 * clamp(jugador.vel.length() / 3, paseoAuto ? 0.5 : 0, 1);
-    camera.position.set(jugador.pos.x, 1.6 + balanceo, jugador.pos.z);
-    camera.rotation.set(jugador.pitch, jugador.yaw, 0);
+    actualizarAvatarYCamara(dt, t, jugador.pos.clone().sub(posAnterior));
     chequeoProximidad(t);
     renderer.render(scene, camera);
   }
@@ -1077,7 +1445,13 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     canvas.removeEventListener('pointerup', alSubir);
     canvas.removeEventListener('pointercancel', alCancelar);
     canvas.removeEventListener('contextmenu', sinMenu);
+    canvas.removeEventListener('wheel', alRueda);
+    punteros.clear(); pellizco = null;
     joyBase.remove();
+    for (const av of personasVivas.values()) quitarPersona(av);
+    personasVivas.clear();
+    geoAnillo.dispose();
+    matPersona.dispose();
     scene.traverse(o => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) {
@@ -1090,11 +1464,21 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     renderer.dispose();
   }
 
+  const salaActual = () => {
+    const { x, z } = jugador.pos;
+    if (x > 2 && z > 0) return 'reuniones';
+    if (x > 2 && z <= 0) return 'proyectos';
+    if (x <= -9 && z < -4) return 'cafe';
+    return 'open-space';
+  };
   const info = () => ({
     agentes: agentes.length, mesas: MESAS.length,
     drawCalls: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
     sombras, esTactil,
     pos: [jugador.pos.x, jugador.pos.z], yaw: jugador.yaw,
+    sala: salaActual(), personas: personasVivas.size,
+    camaraDistancia: camDistSuave, camaraDistanciaObjetivo: camDistObjetivo,
+    avatarPropio: avatarPropio.grupo.visible, nombrePropio,
   });
-  return { teletransportar, setPaseoAuto, actualizarEstado, dispose, info };
+  return { teletransportar, setPaseoAuto, actualizarEstado, actualizarPersonas, setNombrePropio, dispose, info };
 }

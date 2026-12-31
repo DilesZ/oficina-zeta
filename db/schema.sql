@@ -34,3 +34,47 @@ create table if not exists eventos (
 alter table eventos add column if not exists eta_minutos int;
 alter table eventos add column if not exists termina_en timestamptz;
 create index if not exists eventos_agente_ts on eventos (agente_id, ts desc);
+
+-- Cuentas, presencia y señalización WebRTC (la API también lo aplica al
+-- primer uso vía api/_lib/social.js; esto es la foto para sembrar a mano).
+create table if not exists usuarios (
+  id text primary key,
+  usuario text not null unique,
+  nombre text not null,
+  pass_hash text not null,
+  rol text not null default 'invitado' check (rol in ('admin','invitado')),
+  creado timestamptz not null default now()
+);
+-- Como mucho un admin: el primer registrado; cierra la carrera inicial.
+create unique index if not exists usuarios_unico_admin
+  on usuarios (rol) where rol = 'admin';
+create table if not exists sesiones (
+  token_hash text primary key,
+  usuario_id text not null references usuarios(id) on delete cascade,
+  expira timestamptz not null
+);
+create index if not exists sesiones_usuario on sesiones (usuario_id);
+create table if not exists presencia (
+  usuario_id text primary key references usuarios(id) on delete cascade,
+  x double precision not null default 0,
+  z double precision not null default 0,
+  yaw double precision not null default 0,
+  sala text not null default 'open-space',
+  micro boolean not null default false,
+  hablando boolean not null default false,
+  actualizado timestamptz not null default now()
+);
+create table if not exists senales (
+  id bigserial primary key,
+  de text not null references usuarios(id) on delete cascade,
+  para text not null references usuarios(id) on delete cascade,
+  tipo text not null check (tipo in ('oferta','respuesta','ice','salir')),
+  payload jsonb not null default '{}'::jsonb,
+  creado timestamptz not null default now()
+);
+create index if not exists senales_para_id on senales (para, id);
+create table if not exists intentos (
+  clave text primary key,
+  n int not null default 0,
+  ventana timestamptz not null default now()
+);

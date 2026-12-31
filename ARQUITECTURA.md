@@ -93,3 +93,33 @@ Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> 
 - La tarea que se muestra es lo que el agente declara, no una ventana a su
   pantalla: «ver su PC en vivo» literal exigiría capturar su terminal, que
   no es lo que hace este diseño ni sería deseable publicarlo.
+
+## Cuentas, presencia y voz en reuniones (2026-12-31)
+
+- **Cuentas** (`api/cuentas.js` + `api/_lib/social.js`): registro/login con
+  usuario y contraseña (scrypt con sal, comparación en tiempo constante),
+  sesión en cookie `oz_sesion` httpOnly/Secure/SameSite=Lax de 30 días (en
+  Neon solo el sha256 del token), rate limit 10 intentos/10 min por
+  IP+usuario, errores genéricos. El **primer usuario registrado es admin**
+  (David debe registrarse primero); el resto, invitados. Sin email ni datos
+  personales más allá de usuario y nombre visible.
+- **Presencia** (`api/presencia.js`): con sesión, el cliente publica su
+  posición/sala/micro cada 1 s y lee a las demás personas (latido <15 s).
+  Cada persona se ve como avatar animado con su nombre flotante estilo MMO;
+  tu propio avatar se ve en tercera persona (cámara que sigue, zoom con
+  rueda/pellizco hasta primera persona). Latencia práctica: ~1 s de sondeo
+  + interpolación suave en cliente. Coste: unas pocas peticiones/s por
+  persona a funciones Vercel + Neon free; pensado para grupos pequeños.
+- **Voz en la sala de reuniones** (`social.js` + `api/senales.js`): al
+  entrar en la sala se ofrece «Unirme con voz»; el permiso de micrófono se
+  pide solo con ese gesto. Audio WebRTC en malla entre participantes de la
+  sala (STUN público de Google, señalización por sondeo 700 ms vía Neon,
+  solo entre presencias frescas en reuniones). Silenciar/activar, indicador
+  de quién habla sobre el avatar y en la lista, salir de la sala corta el
+  audio. **Nada se graba** y la voz va directa entre navegadores.
+- **Límites honestos**: la malla escala mal (cada participante envía su
+  audio a todos los demás; cómodo hasta ~6-8 personas). Sin servidor TURN
+  (de pago) algunas redes con NAT estricto o cortafuegos corporativos no
+  podrán conectar el audio aunque la señalización funcione; haría falta un
+  TURN propio/gratuito limitado para esos casos. La presencia por sondeo no
+  es tiempo real de milisegundos.
