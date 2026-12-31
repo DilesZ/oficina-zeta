@@ -20,7 +20,7 @@ create table if not exists proyectos (
 create table if not exists eventos (
   id bigserial primary key,
   ts timestamptz not null default now(),
-  tipo text not null check (tipo in ('latido','tarea','progreso','fin')),
+  tipo text not null check (tipo in ('latido','tarea','progreso','fin','pieza','aviso')),
   agente_id text not null references agentes(id),
   proyecto_id text references proyectos(id),
   estado text not null default 'trabajando' check (estado in ('trabajando','reunion','descanso')),
