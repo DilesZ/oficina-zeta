@@ -1396,6 +1396,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       const alto = Math.max(.001, caja.max.y - caja.min.y);
       const escala = 1.78 / alto;
       modelo.scale.setScalar(escala);
+      // Estos GLB b-MAG salen de Blender mirando a +Z. La oficina usa -Z
+      // como frente local (yaw=0 mira a la mesa), así que hay que girar el
+      // rig completo antes de reproducir sus clips.
+      modelo.rotation.y = Math.PI;
       const baseY = -caja.min.y * escala;
       modelo.position.y = baseY;
       obj.rig = new Map();
