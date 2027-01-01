@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oficina Zeta — agentes trabajando</title>
+<meta name="description" content="Oficina 3D caminable para ver a los agentes de Muse trabajando y los proyectos de David en pizarras.">
+<meta name="theme-color" content="#0d0f26">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="social.css">
+<link rel="stylesheet" href="departamentos.css">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#14121f;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  #escena{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #ui{position:fixed;inset:0;pointer-events:none}
+  #ui button,#ui a,#ui .tocable{pointer-events:auto}
+  #cargando{position:fixed;inset:0;display:flex;flex-direction:column;gap:1.1rem;align-items:center;justify-content:center;color:#f5f2ff;z-index:50;text-align:center;padding:1rem;background:radial-gradient(90% 70% at 50% 0%,#3b2a7a 0%,transparent 60%),radial-gradient(70% 60% at 85% 100%,#0e3a4a 0%,transparent 55%),#0d0f26}
+  #cargando .logo{width:76px;height:76px;display:grid;place-items:center;border-radius:22px;font-size:2.6rem;font-weight:850;color:#fff;background:linear-gradient(145deg,#c4b5fd,#7c3aed 55%,#4c1d95);box-shadow:0 18px 44px rgba(124,58,237,.55),inset 0 1px 0 rgba(255,255,255,.5);animation:ozc-flota 2.2s ease-in-out infinite}
+  #cargando .titulo{font-size:1.35rem;font-weight:800;letter-spacing:.01em}
+  #cargando .sub{color:#a79fd0;font-size:.92rem;margin-top:-.7rem}
+  #cargando .aro{width:34px;height:34px;border-radius:50%;border:3px solid rgba(167,139,250,.25);border-top-color:#22d3ee;animation:ozc-gira .8s linear infinite}
+  @keyframes ozc-gira{to{transform:rotate(360deg)}}
+  @keyframes ozc-flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  @media (prefers-reduced-motion:reduce){#cargando .logo,#cargando .aro{animation:none}}
+  #instalar-caja{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 5.5rem);z-index:40;text-align:center;max-width:min(92vw,420px)}
+  #instalar-btn{min-height:48px;border-radius:15px;border:1px solid rgba(255,255,255,.35);background:linear-gradient(150deg,#a78bfa,#7c3aed 60%,#4c1d95);color:#fff;font-size:1rem;font-weight:800;padding:.7rem 1.2rem;cursor:pointer;box-shadow:0 14px 34px rgba(124,58,237,.5),inset 0 1px 0 rgba(255,255,255,.45)}
+  #instalar-ayuda{color:#f5f2ff;font-size:.9rem;text-shadow:0 1px 4px #000}
+</style>
+</head>
+<body>
+<canvas id="escena" aria-label="Oficina 3D caminable de los agentes de Muse"></canvas>
+<div id="ui"></div>
+<div id="instalar-caja" hidden>
+  <button id="instalar-btn" type="button">📲 Instalar en Android</button>
+  <p id="instalar-ayuda"></p>
+</div>
+<div id="cargando" role="status" aria-label="Abriendo la oficina"><div class="logo" aria-hidden="true">Z</div><div class="titulo">Oficina Zeta</div><div class="sub">Abriendo la oficina y despertando a los agentes…</div><div class="aro" aria-hidden="true"></div></div>
+<script type="module">
+// Todo en paralelo: motor 3D, UI y datos a la vez, sin esperas en cadena.
+const [{ iniciarOficina }, { montarUI }, { cargarEstado, vigilarEstado, estadoCacheado }, { montarSocial }, { montarDepartamentos }] =
+  await Promise.all([import('./oficina.js'), import('./ui.js'), import('./datos.js'), import('./social.js'), import('./departamentos.js')]);
+// Pintado inmediato con el último estado conocido; la red refresca detrás.
+let estado = estadoCacheado();
+if (!estado) ({ estado } = await cargarEstado());
+let ui;
+const oficina = iniciarOficina({
+  canvas: document.getElementById('escena'),
+  estado,
+  onSeleccion: (tipo, datos) => ui && ui.abrirFicha(tipo, datos),
+});
+ui = montarUI({
+  contenedor: document.getElementById('ui'),
+  estado,
+  onTeletransporte: sala => oficina.teletransportar(sala),
+  onPaseo: activo => oficina.setPaseoAuto(activo),
+});
+montarSocial({ contenedor: document.getElementById('ui'), oficina });
+montarDepartamentos({ contenedor: document.getElementById('ui') });
+document.getElementById('cargando').remove();
+// Refresco en sitio, sin recargar ni mostrar carga: solo cambian los datos.
+window.__oficinaZeta = oficina; // gancho de verificación (info de render)
+vigilarEstado({
+  inicial: estado,
+  onCambio: nuevo => { oficina.actualizarEstado(nuevo); ui.actualizarEstado(nuevo); },
+});
+
+let eventoInstalar = null;
+const caja = document.getElementById('instalar-caja');
+const btn = document.getElementById('instalar-btn');
+const ayuda = document.getElementById('instalar-ayuda');
+if (!window.matchMedia('(display-mode: standalone)').matches && /Android/i.test(navigator.userAgent)) caja.hidden = false;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); eventoInstalar = e; caja.hidden = false; });
+window.addEventListener('appinstalled', () => { caja.hidden = true; });
+btn.addEventListener('click', async () => {
+  if (eventoInstalar) { eventoInstalar.prompt(); await eventoInstalar.userChoice; eventoInstalar = null; }
+  else ayuda.textContent = 'En Chrome toca ⋮ y elige «Instalar aplicación».';
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

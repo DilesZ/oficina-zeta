@@ -1,0 +1,343 @@
+{
+  "actualizado": "2026-12-31T04:50:00+01:00",
+  "nota": "Foto del estado a la fecha indicada, no telemetría en vivo: enjambre ampliado a 16 especialistas, todos asignados a proyecto retirado y trabajando; la actividad que se vea entre actualizaciones es simulación visual. El estado real llega de Neon vía /api/estado cuando los agentes emiten eventos.",
+  "agentes": [
+    {
+      "color": "#e11d48",
+      "estado": "descanso",
+      "id": "zeta",
+      "mesa": 0,
+      "nombre": "Zeta",
+      "proyecto": null,
+      "rol": "Coordinador",
+      "tarea": ""
+    },
+    {
+      "color": "#7c3aed",
+      "estado": "descanso",
+      "id": "graficos-3d",
+      "mesa": 1,
+      "nombre": "Vega",
+      "proyecto": null,
+      "rol": "Gráficos AAA",
+      "tarea": ""
+    },
+    {
+      "color": "#0891b2",
+      "estado": "descanso",
+      "id": "curriculo",
+      "mesa": 2,
+      "nombre": "Clío",
+      "proyecto": null,
+      "rol": "Currículo Primaria",
+      "tarea": ""
+    },
+    {
+      "color": "#059669",
+      "estado": "descanso",
+      "id": "qa",
+      "mesa": 3,
+      "nombre": "Argos",
+      "proyecto": null,
+      "rol": "QA móvil",
+      "tarea": ""
+    },
+    {
+      "color": "#d97706",
+      "estado": "descanso",
+      "id": "musica",
+      "mesa": 4,
+      "nombre": "Lira",
+      "proyecto": null,
+      "rol": "Música por zona",
+      "tarea": ""
+    },
+    {
+      "color": "#2563eb",
+      "estado": "descanso",
+      "id": "datos",
+      "mesa": 5,
+      "nombre": "Nodo",
+      "proyecto": null,
+      "rol": "Datos y estado",
+      "tarea": ""
+    },
+    {
+      "color": "#db2777",
+      "estado": "descanso",
+      "id": "interfaz",
+      "mesa": 6,
+      "nombre": "Iris",
+      "proyecto": null,
+      "rol": "Interfaz / HUD",
+      "tarea": ""
+    },
+    {
+      "color": "#65a30d",
+      "estado": "descanso",
+      "id": "publicacion",
+      "mesa": 7,
+      "nombre": "Faro",
+      "proyecto": null,
+      "rol": "Publicación",
+      "tarea": ""
+    },
+    {
+      "color": "#0d9488",
+      "estado": "descanso",
+      "id": "zona-medio",
+      "mesa": 8,
+      "nombre": "Terra",
+      "proyecto": null,
+      "rol": "Zonas Conocimiento del Medio",
+      "tarea": ""
+    },
+    {
+      "color": "#9333ea",
+      "estado": "descanso",
+      "id": "zona-ingles",
+      "mesa": 9,
+      "nombre": "Babel",
+      "proyecto": null,
+      "rol": "Zonas Inglés",
+      "tarea": ""
+    },
+    {
+      "color": "#ea580c",
+      "estado": "descanso",
+      "id": "personajes",
+      "mesa": 10,
+      "nombre": "Mimo",
+      "proyecto": null,
+      "rol": "Personajes y animación",
+      "tarea": ""
+    },
+    {
+      "color": "#0284c7",
+      "estado": "descanso",
+      "id": "dominio",
+      "mesa": 11,
+      "nombre": "Eco",
+      "proyecto": null,
+      "rol": "Dominio y repaso espaciado",
+      "tarea": ""
+    },
+    {
+      "color": "#dc2626",
+      "estado": "descanso",
+      "id": "rendimiento",
+      "mesa": 12,
+      "nombre": "Rayo",
+      "proyecto": null,
+      "rol": "Rendimiento Android",
+      "tarea": ""
+    },
+    {
+      "color": "#16a34a",
+      "estado": "descanso",
+      "id": "accesibilidad",
+      "mesa": 13,
+      "nombre": "Alba",
+      "proyecto": null,
+      "rol": "Accesibilidad",
+      "tarea": ""
+    },
+    {
+      "color": "#ca8a04",
+      "estado": "descanso",
+      "id": "game-feel",
+      "mesa": 14,
+      "nombre": "Chispa",
+      "proyecto": null,
+      "rol": "Diversión / game feel",
+      "tarea": ""
+    },
+    {
+      "color": "#4f46e5",
+      "estado": "descanso",
+      "id": "eso",
+      "mesa": 15,
+      "nombre": "Cumbre",
+      "proyecto": null,
+      "rol": "Currículo ESO",
+      "tarea": ""
+    }
+  ],
+  "proyectos": [
+    {
+      "color": "#ec4899",
+      "descripcion": "RPG anime-fantasía: raíz Three.js con nivel DMC-2 y ruta /babylon con el salto gráfico publicado; guardado por dispositivo, solo material CC0 verificable.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 80
+        },
+        {
+          "etiqueta": "Gráficos",
+          "valor": 65
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 60
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 75
+        }
+      ],
+      "estado": "En vivo (raíz Three y /babylon, main 349945b6). En local sin publicar: 11 GLB Sculta de arquitectura japonesa y protagonista mejorado con 10 piezas duras Sculta sobre el VRM; sin aprobación conocida para publicar.",
+      "id": "astra-sakura",
+      "nombre": "Astra: Crónicas de Sakura",
+      "siguientePaso": "Veredicto de David en móvil del salto Babylon y decisión sobre publicar Sculta; decidir si Babylon sustituye a la raíz",
+      "ultimaActividad": "2026-12-29: mundo y protagonista Sculta integrados en local, ofrecidos para publicar juntos en /babylon",
+      "url": "https://astra-cronicas-de-sakura.vercel.app"
+    },
+    {
+      "color": "#06b6d4",
+      "descripcion": "Instrumento de cuerdas virtuales tocadas en el aire con las manos (cámara) o en manual: todas las notas Do3–Si5, 15 tipos de acorde, 49 instrumentos sintetizados, escenas, melodía de 15 s y canción de 60 s con MP3/WAV/MIDI y voz cantante DiffSinger opcional.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 85
+        },
+        {
+          "etiqueta": "Interfaz",
+          "valor": 80
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 65
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 90
+        }
+      ],
+      "estado": "En vivo en v27 (commit 6a093932), PWA instalable en Android. Pendiente el veredicto de David en móvil de las versiones desde la v16 y su prueba real de descargar la voz DiffSinger (~450 MB) y generar con texto.",
+      "id": "cuerdas-aire",
+      "nombre": "Cuerdas en el aire",
+      "siguientePaso": "Prueba real de David en su móvil: manos, canción con su escena y descarga de la voz DiffSinger",
+      "ultimaActividad": "2026-12-30: v27 en vivo verificada por hash, con la voz solo DiffSinger de la v26",
+      "url": "https://cuerdas-aire.vercel.app"
+    },
+    {
+      "color": "#16a34a",
+      "descripcion": "App personal de David: plan de 30 días para 1 persona, 5 comidas, recetas de airfryer de ≤6 ingredientes y 25 min, sin pescado, 4 modos de actividad (Pasivo 2150 kcal por defecto).",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 85
+        },
+        {
+          "etiqueta": "Nutrición",
+          "valor": 75
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 80
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 85
+        }
+      ],
+      "estado": "En vivo; pieza [0047] publicada el 2026-12-10 (Pasivo 2129/2150 kcal, 198 €, 118 recetas). Falta el workflow de CI porque la app de GitHub no tiene permiso workflows; el archivo está preparado para añadirlo a mano.",
+      "id": "alimentacion",
+      "nombre": "Alimentación",
+      "siguientePaso": "Seguir la serie diaria de nutrición y aplicar sus conclusiones; añadir el workflow de CI a mano desde la web de GitHub cuando toque",
+      "ultimaActividad": "2026-12-30: edición 23 de la serie diaria de nutrición; siguiente, edición 24 (microbioma intestinal)",
+      "url": "https://alimentacion-saludable-paiporta.vercel.app"
+    },
+    {
+      "color": "#f59e0b",
+      "descripcion": "Dieta personalizada para el público general con calendario, recetas y compras; login email+contraseña sin Google, Neon Free en Frankfurt y precios reales de Mercadona.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 75
+        },
+        {
+          "etiqueta": "Nutrición",
+          "valor": 70
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 80
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 70
+        }
+      ],
+      "estado": "En vivo (plan por defecto 173,65 €/mes, precios a 9–15 dic 2026). Cerradas fibra, azúcares, calcio y hierro; sal y vitamina D honestas en vivo. Frentes abiertos sin respuesta: proteína en déficit (sería P9 si David aprueba prepararla), B12 y zinc menor; nombre y dominio definitivos sin decidir.",
+      "id": "alimentacion-publica",
+      "nombre": "Alimentación Pública",
+      "siguientePaso": "Que David decida nombre/dominio y si se prepara la pieza de proteína en déficit (P9); nada se compra ni registra sin su elección",
+      "ultimaActividad": "2026-12-22: edición 14 de nutrición; frentes de proteína, B12 y nombre/dominio en espera de decisión",
+      "url": "https://alimentacion-publica.vercel.app"
+    },
+    {
+      "color": "#0ea5e9",
+      "descripcion": "Catálogo utilitario en inglés para ingresos automatizados sin presencia ni atención al cliente: 9 productos Excel/Google Sheets y bundle de 49 USD, en local y sin publicar.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 85
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 90
+        },
+        {
+          "etiqueta": "Distribución",
+          "valor": 15
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 0
+        }
+      ],
+      "estado": "Solo en local (rondas 1–17, QA de 28 archivos y 5.147 fórmulas con 0 errores). Nada publicado ni gastado; David quiere perfeccionarlo hasta niveles exagerados antes de ayudar a publicar. Cuello de botella: la distribución (Gumroad/Payhip gratis con poco tráfico frente a Etsy con compradores a 0,20 USD/anuncio).",
+      "id": "hojas-calculo",
+      "nombre": "Hojas de cálculo / producto digital",
+      "siguientePaso": "Aprobación de David, elección de canal, términos/payout, compatibilidad laboral y fiscalidad española antes de vender nada",
+      "ultimaActividad": "2026-12-25: rondas 14–17, catálogo de 9 productos (valor 169 USD, bundle 49 USD)",
+      "url": null
+    },
+    {
+      "color": "#f97316",
+      "descripcion": "Addon de Blender para preparar productos 3D para marketplaces: escaneo, correcciones, paquetes multi-tienda y exportación en 6 formatos. Versión local 1.5.0 «Double Content», precio recomendado 19 USD.",
+      "diagrama": [
+        {
+          "etiqueta": "Contenido",
+          "valor": 80
+        },
+        {
+          "etiqueta": "QA",
+          "valor": 75
+        },
+        {
+          "etiqueta": "Distribución",
+          "valor": 10
+        },
+        {
+          "etiqueta": "Publicación",
+          "valor": 0
+        }
+      ],
+      "estado": "Solo en local, sin publicar ni gastar; David lo vio demasiado poco popular y la vía actual de ingresos es el catálogo de hojas de cálculo. Sin probar en Windows/macOS; faltan vídeo/capturas y beta.",
+      "id": "sellerpack",
+      "nombre": "SellerPack",
+      "siguientePaso": "En espera: solo se retomaría si David lo pide; antes de vender, su aprobación, canal, términos/payout y fiscalidad",
+      "ultimaActividad": "2026-12-24/25: SellerPack 1.5.0 local con QA de regresión completa en Blender 5.2.6",
+      "url": null
+    }
+  ],
+  "tokens": {
+    "semanalUsadoPct": 100,
+    "semanalReinicia": "2027-01-05T08:14:00+01:00",
+    "promoRestantesMillones": 8916,
+    "promoUsadoPct": 1,
+    "actualizado": "2026-12-31T17:48:00+01:00"
+  }
+}

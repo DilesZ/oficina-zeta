@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "oficina-zeta",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./production-snapshot",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  }
+}

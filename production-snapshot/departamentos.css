@@ -1,0 +1,405 @@
+/* Oficina Zeta — chat de departamentos (estilo WhatsApp oscuro).
+   Prefijo ozd- para no colisionar con ui.css (oz-) ni social.css (ozs-).
+   La raíz no captura toques; solo el botón y el panel, para no tapar la
+   escena 3D. Va sobre social (z 30) y bajo la pantalla de carga (z 50). */
+
+.ozd-root {
+  --ozd-verde: #00a884;
+  --ozd-verde-oscuro: #075e54;
+  --ozd-fondo-chat: #0b141a;
+  --ozd-cabecera: #202c33;
+  --ozd-propia: #005c4b;
+  --ozd-agente: #202c33;
+  --ozd-texto: #e9edef;
+  --ozd-muted: #8696a0;
+  --ozd-borde: rgba(134, 150, 160, 0.28);
+  --ozd-aviso-bg: #182229;
+  --ozd-aviso-texto: #ffd279;
+  --ozd-sombra: 0 18px 50px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.4);
+  --ozd-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  font-family: var(--ozd-font);
+  color: var(--ozd-texto);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ozd-root *,
+.ozd-root *::before,
+.ozd-root *::after {
+  box-sizing: border-box;
+}
+
+.ozd-root [hidden] {
+  display: none !important;
+}
+
+.ozd-root button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ozd-root :focus-visible {
+  outline: 2px solid var(--ozd-verde);
+  outline-offset: 2px;
+}
+
+/* ---------- botón flotante ---------- */
+.ozd-fab {
+  pointer-events: auto;
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  /* Sobre el dock inferior de la UI, sin taparlo. */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ozd-verde);
+  box-shadow: var(--ozd-sombra);
+  display: grid;
+  place-items: center;
+  font-size: 1.55rem;
+  line-height: 1;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.ozd-fab:hover {
+  background: #06cf9c;
+}
+
+.ozd-fab:active {
+  transform: scale(0.94);
+}
+
+.ozd-insignia {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ea0038;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  border: 2px solid #111b21;
+}
+
+/* ---------- panel ---------- */
+.ozd-panel {
+  pointer-events: auto;
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
+  width: min(400px, calc(100vw - 1.5rem));
+  height: min(640px, calc(100dvh - 8.5rem));
+  display: flex;
+  flex-direction: column;
+  background: var(--ozd-fondo-chat);
+  border: 1px solid var(--ozd-borde);
+  border-radius: 18px;
+  box-shadow: var(--ozd-sombra);
+  overflow: hidden;
+}
+
+.ozd-abierto .ozd-fab {
+  display: none;
+}
+
+.ozd-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.65rem 0.8rem;
+  background: var(--ozd-cabecera);
+  border-bottom: 1px solid var(--ozd-borde);
+}
+
+.ozd-avatar {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, var(--ozd-verde), var(--ozd-verde-oscuro));
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+
+.ozd-titulos {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ozd-titulo {
+  font-size: 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ozd-subtitulo {
+  font-size: 0.78rem;
+  color: var(--ozd-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ozd-cerrar {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ozd-muted);
+  font-size: 1.05rem;
+}
+
+.ozd-cerrar:hover {
+  background: rgba(134, 150, 160, 0.16);
+  color: var(--ozd-texto);
+}
+
+/* ---------- selector de departamento ---------- */
+.ozd-selector-barra {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  background: var(--ozd-cabecera);
+  border-bottom: 1px solid var(--ozd-borde);
+}
+
+.ozd-selector-etiqueta {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ozd-muted);
+}
+
+.ozd-selector {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--ozd-borde);
+  border-radius: 10px;
+  background: #2a3942;
+  color: var(--ozd-texto);
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 0.35rem 0.55rem;
+}
+
+/* ---------- aviso (sin sesión / no admin / error) ---------- */
+.ozd-aviso {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  background: var(--ozd-aviso-bg);
+  color: var(--ozd-aviso-texto);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  border-bottom: 1px solid var(--ozd-borde);
+}
+
+/* ---------- lista de mensajes ---------- */
+.ozd-lista {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.9rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  /* Trama sutil tipo fondo de chat, sin imágenes externas. */
+  background:
+    radial-gradient(rgba(134, 150, 160, 0.07) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    var(--ozd-fondo-chat);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(134, 150, 160, 0.5) transparent;
+}
+
+.ozd-vacio,
+.ozd-sistema {
+  align-self: center;
+  max-width: 92%;
+  margin: 0.3rem 0;
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  background: var(--ozd-aviso-bg);
+  color: var(--ozd-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.ozd-fila {
+  display: flex;
+}
+
+.ozd-propia {
+  justify-content: flex-end;
+}
+
+.ozd-agente {
+  justify-content: flex-start;
+}
+
+.ozd-burbuja {
+  max-width: 84%;
+  padding: 0.5rem 0.65rem 0.4rem;
+  border-radius: 10px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  overflow-wrap: anywhere;
+}
+
+.ozd-propia .ozd-burbuja {
+  background: var(--ozd-propia);
+  border-top-right-radius: 2px;
+}
+
+.ozd-agente .ozd-burbuja {
+  background: var(--ozd-agente);
+  border-top-left-radius: 2px;
+}
+
+.ozd-dep,
+.ozd-nombre {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  margin-bottom: 0.15rem;
+}
+
+.ozd-dep {
+  color: #7ee2c0;
+}
+
+.ozd-nombre {
+  color: #53bdeb;
+}
+
+.ozd-texto {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.42;
+  white-space: pre-wrap;
+}
+
+.ozd-meta {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+  font-size: 0.7rem;
+  color: rgba(233, 237, 239, 0.62);
+}
+
+.ozd-estado {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ozd-estado-en_cola { color: #ffd279; }
+.ozd-estado-asignada { color: #7ee2c0; }
+.ozd-estado-en_curso { color: #53bdeb; }
+.ozd-estado-hecha { color: #53bdeb; }
+.ozd-estado-error { color: #ff8a80; }
+
+/* ---------- pie: escribir y enviar ---------- */
+.ozd-pie {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.55rem;
+  padding: 0.55rem 0.65rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+  background: var(--ozd-fondo-chat);
+}
+
+.ozd-entrada {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 120px;
+  resize: none;
+  border: 0;
+  border-radius: 24px;
+  background: #2a3942;
+  color: var(--ozd-texto);
+  font: inherit;
+  font-size: 0.96rem;
+  line-height: 1.4;
+  padding: 0.75rem 1rem;
+}
+
+.ozd-entrada::placeholder {
+  color: var(--ozd-muted);
+}
+
+.ozd-entrada:disabled {
+  opacity: 0.55;
+}
+
+.ozd-enviar {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ozd-verde);
+  color: #fff;
+  font-size: 1.15rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.ozd-enviar:hover:not(:disabled) {
+  background: #06cf9c;
+}
+
+.ozd-enviar:disabled {
+  background: #2a3942;
+  color: var(--ozd-muted);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ---------- móvil: panel casi a pantalla completa ---------- */
+@media (max-width: 560px) {
+  .ozd-panel {
+    right: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+    height: min(92dvh, calc(100dvh - 1rem));
+    border-radius: 16px;
+  }
+
+  .ozd-fab {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem);
+  }
+
+  .ozd-burbuja {
+    max-width: 90%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ozd-fab {
+    transition: none;
+  }
+}
