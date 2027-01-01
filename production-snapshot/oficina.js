@@ -2057,8 +2057,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     if (ag.modelo) {
       const respiracion = Math.sin(t * 2.1 + ag.fase);
       const cicloPaso = t * 8.5 + ag.fase;
-      ag.modelo.position.y = ag.modeloBaseY + (caminando
-        ? Math.abs(Math.cos(cicloPaso)) * 0.045
+      const asiento = 1 - p;
+      ag.modelo.position.y = ag.modeloBaseY - asiento * 0.34 + (caminando
+        ? Math.abs(Math.cos(cicloPaso)) * 0.055
         : celebrando ? Math.abs(Math.sin(t * 9 + ag.fase)) * 0.075
         : tecleando ? respiracion * 0.009 : respiracion * 0.014);
       ag.modelo.rotation.x = caminando ? -0.055 : tecleando ? 0.018 : 0;
@@ -2078,9 +2079,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       const pasoBrazo = caminando ? Math.sin(cicloPaso + Math.PI) : 0;
       const golpecito = tecleando ? Math.sin(t * 13 + ag.fase) : 0;
       const pulso = Math.sin(t * 1.8 + ag.fase);
-      const brazoL = celebrando ? 0.9 : tecleando ? -0.22 + golpecito * 0.07 : caminando ? pasoBrazo * 0.48 : pulso * 0.035;
-      const brazoR = celebrando ? 0.9 : tecleando ? -0.22 - golpecito * 0.07 : caminando ? pasoBrazo * 0.48 : -pulso * 0.035;
-      const elevarCelebracion = celebrando ? 0.92 + Math.sin(t * 10 + ag.fase) * 0.12 : 0;
+      const brazoL = celebrando ? 0.75 : tecleando ? -0.50 + golpecito * 0.13 : caminando ? pasoBrazo * 0.9 : pulso * 0.045;
+      const brazoR = celebrando ? 0.75 : tecleando ? -0.50 - golpecito * 0.13 : caminando ? pasoBrazo * 0.9 : -pulso * 0.045;
+      const elevarCelebracion = celebrando ? 1.1 + Math.sin(t * 10 + ag.fase) * 0.18 : 0;
+      const flexionSentada = tecleando ? 1 : asiento;
       girar('spine.001', caminando ? -0.035 : tecleando ? 0.025 : pulso * 0.012, 0, 0);
       girar('spine.002', respiracion * 0.012, ag.estadoAnim === 'mirar' ? 0.12 : 0, 0);
       girar('spine.004', caminando ? -0.035 : tecleando ? -0.08 : 0, 0, 0);
@@ -2091,13 +2093,14 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         const signo = lado === 'L' ? 1 : -1;
         const brazo = lado === 'L' ? brazoL : brazoR;
         const pierna = caminando ? (lado === 'L' ? pasoPierna : -pasoPierna) : 0;
-        girar(`shoulder.${lado}`, 0, 0, elevarCelebracion * signo * 0.18);
-        girar(`upper_arm.${lado}`, brazo, 0, elevarCelebracion * signo);
-        girar(`forearm.${lado}`, celebrando ? -0.75 : tecleando ? -0.72 + golpecito * 0.12 : caminando ? -0.12 : -0.16, 0, 0);
-        girar(`hand.${lado}`, tecleando ? golpecito * 0.1 : celebrando ? Math.sin(t * 12 + ag.fase) * 0.25 : 0, 0, 0);
-        girar(`thigh.${lado}`, pierna + (tecleando ? 0.45 : 0), 0, 0);
-        girar(`shin.${lado}`, caminando ? Math.max(0, -pierna) * 0.9 : tecleando ? -0.75 : 0, 0, 0);
-        girar(`foot.${lado}`, caminando ? -Math.max(0, pierna) * 0.35 : tecleando ? 0.12 : 0, 0, 0);
+        girar(`shoulder.${lado}`, brazo * 0.12, 0, elevarCelebracion * signo * 0.28);
+        girar(`upper_arm.${lado}`, brazo, brazo * 0.42, elevarCelebracion * signo + brazo * 0.35);
+        girar(`forearm.${lado}`, celebrando ? -0.95 : tecleando ? -1.12 + golpecito * 0.2 : caminando ? -0.25 + Math.abs(pasoBrazo) * 0.12 : -0.2,
+          caminando ? pasoBrazo * 0.18 : 0, tecleando ? signo * 0.12 : 0);
+        girar(`hand.${lado}`, tecleando ? golpecito * 0.2 : celebrando ? Math.sin(t * 12 + ag.fase) * 0.38 : caminando ? pasoBrazo * 0.14 : pulso * 0.025, 0, 0);
+        girar(`thigh.${lado}`, pierna * 0.9 + flexionSentada * 0.88, 0, 0);
+        girar(`shin.${lado}`, caminando ? Math.max(0, -pierna) * 1.25 : flexionSentada * -1.22, 0, 0);
+        girar(`foot.${lado}`, caminando ? -Math.max(0, pierna) * 0.5 : flexionSentada * 0.2, 0, 0);
         for (const dedo of ['index', 'middle', 'ring', 'pinky']) {
           for (let falange = 1; falange <= 3; falange++) {
             const tecleoDedo = tecleando ? 0.12 + Math.max(0, Math.sin(t * 15 + ag.fase + falange * 0.8 + signo)) * 0.42 : 0;
