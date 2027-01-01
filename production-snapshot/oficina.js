@@ -1400,11 +1400,16 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       modelo.position.y = baseY;
       obj.rig = new Map();
       obj.rigEuler = new THREE.Euler();
+      const registrarHueso = hueso => {
+        if (!hueso?.isBone || obj.rig.has(hueso.name)) return;
+        obj.rig.set(hueso.name, {
+          bone: hueso, base: hueso.quaternion.clone(), delta: new THREE.Quaternion(), objetivo: new THREE.Quaternion(),
+        });
+      };
       modelo.traverse(m => {
         if (m.isMesh) { m.castShadow = sombras; m.receiveShadow = sombras; }
-        if (m.isBone) obj.rig.set(m.name, {
-          bone: m, base: m.quaternion.clone(), delta: new THREE.Quaternion(), objetivo: new THREE.Quaternion(),
-        });
+        registrarHueso(m);
+        if (m.isSkinnedMesh) for (const hueso of m.skeleton?.bones || []) registrarHueso(hueso);
       });
       obj.modelo = modelo;
       obj.modeloBaseY = baseY;
@@ -2079,9 +2084,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       const pasoBrazo = caminando ? Math.sin(cicloPaso + Math.PI) : 0;
       const golpecito = tecleando ? Math.sin(t * 13 + ag.fase) : 0;
       const pulso = Math.sin(t * 1.8 + ag.fase);
-      const brazoL = celebrando ? 0.75 : tecleando ? -0.50 + golpecito * 0.13 : caminando ? pasoBrazo * 0.9 : pulso * 0.045;
-      const brazoR = celebrando ? 0.75 : tecleando ? -0.50 - golpecito * 0.13 : caminando ? pasoBrazo * 0.9 : -pulso * 0.045;
-      const elevarCelebracion = celebrando ? 1.1 + Math.sin(t * 10 + ag.fase) * 0.18 : 0;
+      const brazoL = celebrando ? 0.95 : tecleando ? -0.62 + golpecito * 0.18 : caminando ? pasoBrazo * 1.15 : pulso * 0.065;
+      const brazoR = celebrando ? 0.95 : tecleando ? -0.62 - golpecito * 0.18 : caminando ? pasoBrazo * 1.15 : -pulso * 0.065;
+      const elevarCelebracion = celebrando ? 1.28 + Math.sin(t * 10 + ag.fase) * 0.2 : 0;
       const flexionSentada = tecleando ? 1 : asiento;
       girar('spine.001', caminando ? -0.035 : tecleando ? 0.025 : pulso * 0.012, 0, 0);
       girar('spine.002', respiracion * 0.012, ag.estadoAnim === 'mirar' ? 0.12 : 0, 0);
@@ -2093,10 +2098,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         const signo = lado === 'L' ? 1 : -1;
         const brazo = lado === 'L' ? brazoL : brazoR;
         const pierna = caminando ? (lado === 'L' ? pasoPierna : -pasoPierna) : 0;
-        girar(`shoulder.${lado}`, brazo * 0.12, 0, elevarCelebracion * signo * 0.28);
-        girar(`upper_arm.${lado}`, brazo, brazo * 0.42, elevarCelebracion * signo + brazo * 0.35);
-        girar(`forearm.${lado}`, celebrando ? -0.95 : tecleando ? -1.12 + golpecito * 0.2 : caminando ? -0.25 + Math.abs(pasoBrazo) * 0.12 : -0.2,
-          caminando ? pasoBrazo * 0.18 : 0, tecleando ? signo * 0.12 : 0);
+        girar(`shoulder.${lado}`, brazo * 0.2, 0, elevarCelebracion * signo * 0.34);
+        girar(`upper_arm.${lado}`, brazo, brazo * 0.65, elevarCelebracion * signo + brazo * 0.52);
+        girar(`forearm.${lado}`, celebrando ? -1.08 : tecleando ? -1.25 + golpecito * 0.24 : caminando ? -0.32 + Math.abs(pasoBrazo) * 0.2 : -0.24,
+          caminando ? pasoBrazo * 0.28 : 0, tecleando ? signo * 0.18 : 0);
         girar(`hand.${lado}`, tecleando ? golpecito * 0.2 : celebrando ? Math.sin(t * 12 + ag.fase) * 0.38 : caminando ? pasoBrazo * 0.14 : pulso * 0.025, 0, 0);
         girar(`thigh.${lado}`, pierna * 0.9 + flexionSentada * 0.88, 0, 0);
         girar(`shin.${lado}`, caminando ? Math.max(0, -pierna) * 1.25 : flexionSentada * -1.22, 0, 0);
