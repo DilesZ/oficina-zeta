@@ -1398,7 +1398,12 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       modelo.scale.setScalar(escala);
       const baseY = -caja.min.y * escala;
       modelo.position.y = baseY;
-      modelo.traverse(m => { if (m.isMesh) { m.castShadow = sombras; m.receiveShadow = sombras; } });
+      obj.rig = new Map();
+      obj.rigEuler = new THREE.Euler();
+      modelo.traverse(m => {
+        if (m.isMesh) { m.castShadow = sombras; m.receiveShadow = sombras; }
+        if (m.isBone) obj.rig.set(m.name, { bone: m, base: m.quaternion.clone(), delta: new THREE.Quaternion() });
+      });
       obj.modelo = modelo;
       obj.modeloBaseY = baseY;
       if (gltf.animations?.length) {
@@ -2059,6 +2064,45 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         ? Math.sin(cicloPaso) * 0.035
         : Math.sin(t * 1.35 + ag.fase) * (tecleando ? 0.012 : 0.018);
       if (ag.modeloMixer) ag.modeloMixer.update(dt);
+
+      const girar = (nombre, x = 0, y = 0, z = 0) => {
+        const dato = ag.rig?.get(nombre);
+        if (!dato) return;
+        dato.delta.setFromEuler(ag.rigEuler.set(x, y, z));
+        dato.bone.quaternion.copy(dato.base).multiply(dato.delta);
+      };
+      const pasoPierna = caminando ? Math.sin(cicloPaso) : 0;
+      const pasoBrazo = caminando ? Math.sin(cicloPaso + Math.PI) : 0;
+      const golpecito = tecleando ? Math.sin(t * 13 + ag.fase) : 0;
+      const pulso = Math.sin(t * 1.8 + ag.fase);
+      const brazoL = celebrando ? 0.9 : tecleando ? -0.22 + golpecito * 0.07 : caminando ? pasoBrazo * 0.48 : pulso * 0.035;
+      const brazoR = celebrando ? 0.9 : tecleando ? -0.22 - golpecito * 0.07 : caminando ? pasoBrazo * 0.48 : -pulso * 0.035;
+      const elevarCelebracion = celebrando ? 0.92 + Math.sin(t * 10 + ag.fase) * 0.12 : 0;
+      girar('spine.001', caminando ? -0.035 : tecleando ? 0.025 : pulso * 0.012, 0, 0);
+      girar('spine.002', respiracion * 0.012, ag.estadoAnim === 'mirar' ? 0.12 : 0, 0);
+      girar('spine.004', caminando ? -0.035 : tecleando ? -0.08 : 0, 0, 0);
+      girar('spine.005', ag.estadoAnim === 'mirar' ? 0.07 : -pulso * 0.025,
+        ag.estadoAnim === 'mirar' ? 0.2 : Math.sin(t * 0.7 + ag.fase) * 0.045,
+        celebrando ? Math.sin(t * 5 + ag.fase) * 0.1 : 0);
+      for (const lado of ['L', 'R']) {
+        const signo = lado === 'L' ? 1 : -1;
+        const brazo = lado === 'L' ? brazoL : brazoR;
+        const pierna = caminando ? (lado === 'L' ? pasoPierna : -pasoPierna) : 0;
+        girar(`shoulder.${lado}`, 0, 0, elevarCelebracion * signo * 0.18);
+        girar(`upper_arm.${lado}`, brazo, 0, elevarCelebracion * signo);
+        girar(`forearm.${lado}`, celebrando ? -0.75 : tecleando ? -0.72 + golpecito * 0.12 : caminando ? -0.12 : -0.16, 0, 0);
+        girar(`hand.${lado}`, tecleando ? golpecito * 0.1 : celebrando ? Math.sin(t * 12 + ag.fase) * 0.25 : 0, 0, 0);
+        girar(`thigh.${lado}`, pierna + (tecleando ? 0.45 : 0), 0, 0);
+        girar(`shin.${lado}`, caminando ? Math.max(0, -pierna) * 0.9 : tecleando ? -0.75 : 0, 0, 0);
+        girar(`foot.${lado}`, caminando ? -Math.max(0, pierna) * 0.35 : tecleando ? 0.12 : 0, 0, 0);
+        for (const dedo of ['index', 'middle', 'ring', 'pinky']) {
+          for (let falange = 1; falange <= 3; falange++) {
+            const tecleoDedo = tecleando ? 0.12 + Math.max(0, Math.sin(t * 15 + ag.fase + falange * 0.8 + signo)) * 0.42 : 0;
+            girar(`f_${dedo}.0${falange}.${lado}`, tecleoDedo, 0, 0);
+          }
+        }
+        for (let falange = 1; falange <= 3; falange++) girar(`thumb.0${falange}.${lado}`, tecleando ? 0.12 + golpecito * 0.08 : 0, 0, 0);
+      }
     }
     // burbujas ocasionales
     if (t > ag.proximaBurbuja && tecleando) {
