@@ -1,0 +1,95 @@
+"""Create per-agent anime skin, hair, eye and mouth textures from b-MAG maps."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from PIL import Image, ImageChops
+
+REPO = Path(__file__).resolve().parents[2]
+TEXTURE_DIR = REPO / "source-3d" / "third-party" / "bmag" / "source" / "rigged-update" / "TEXTURES" / "DIFFUSE"
+OUTPUT_DIR = REPO / "source-3d" / "derived" / "bmag-textures"
+PROFILE_FILE = REPO / "source-3d" / "agents.json"
+
+SKIN_SOURCE = (239, 211, 179)
+HAIR_SOURCE = (140, 213, 230)
+EYE_SOURCE = (66, 184, 167)
+
+EYE_TEXTURES = [
+    "eyes_01_open_DIFFUSE.png",
+    "eyes_01_half_DIFFUSE.png",
+]
+MOUTH_TEXTURES = [
+    "mouth_smile 01_DIFFUSE.png",
+    "mouth_basic_normal_DIFFUSE.png",
+    "mouth_smile 02_DIFFUSE.png",
+    "mouth_basic_neutral_DIFFUSE.png",
+]
+
+
+def hex_rgb(value: str) -> tuple[int, int, int]:
+    value = value.lstrip("#")
+    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def hsv_triplet(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
+    pixel = Image.new("RGB", (1, 1), rgb).convert("HSV").getpixel((0, 0))
+    return tuple(int(x) for x in pixel)
+
+
+def recolor(image: Image.Image, source_rgb: tuple[int, int, int], target_rgb: tuple[int, int, int]) -> Image.Image:
+    alpha = image.convert("RGBA").getchannel("A")
+    hsv = image.convert("RGB").convert("HSV")
+    source_h, source_s, source_v = hsv_triplet(source_rgb)
+    target_h, target_s, target_v = hsv_triplet(target_rgb)
+    hue_delta = target_h - source_h
+    sat_scale = target_s / max(1, source_s)
+    val_scale = target_v / max(1, source_v)
+    hue, sat, val = hsv.split()
+    hue = hue.point([(i + hue_delta) % 256 for i in range(256)])
+    sat = sat.point([min(255, round(i * sat_scale)) for i in range(256)])
+    val = val.point([min(255, round(i * val_scale)) for i in range(256)])
+    rgb = Image.merge("HSV", (hue, sat, val)).convert("RGB").convert("RGBA")
+    rgb.putalpha(alpha)
+    return rgb
+
+
+def skin_and_eyes(image: Image.Image, skin: tuple[int, int, int], eyes: tuple[int, int, int]) -> Image.Image:
+    original = image.convert("RGBA")
+    skin_tinted = recolor(original, SKIN_SOURCE, skin)
+    eye_tinted = recolor(original, EYE_SOURCE, eyes)
+    source_hsv = original.convert("RGB").convert("HSV")
+    hue, saturation, value = source_hsv.split()
+    hue_mask = hue.point([255 if 70 <= i <= 155 else 0 for i in range(256)])
+    sat_mask = saturation.point([255 if i >= 58 else 0 for i in range(256)])
+    value_mask = value.point([255 if i >= 35 else 0 for i in range(256)])
+    mask = ImageChops.multiply(ImageChops.multiply(hue_mask, sat_mask), value_mask)
+    result = Image.composite(eye_tinted, skin_tinted, mask).convert("RGBA")
+    result.putalpha(original.getchannel("A"))
+    return result
+
+
+def main() -> None:
+    profiles = json.loads(PROFILE_FILE.read_text(encoding="utf-8"))
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    for index, profile in enumerate(profiles):
+        agent_dir = OUTPUT_DIR / profile["id"]
+        agent_dir.mkdir(parents=True, exist_ok=True)
+        skin = hex_rgb(profile["piel"])
+        hair = hex_rgb(profile["cabello"])
+        eyes = hex_rgb(profile["acento"])
+        eye_file = EYE_TEXTURES[1] if index % 5 == 3 else EYE_TEXTURES[0]
+        mouth_file = MOUTH_TEXTURES[index % len(MOUTH_TEXTURES)]
+
+        body = recolor(Image.open(TEXTURE_DIR / "BODY DIFFUSE.png"), SKIN_SOURCE, skin)
+        hair_map = recolor(Image.open(TEXTURE_DIR / "HAIR DIFFUSE.png"), HAIR_SOURCE, hair)
+        eye_map = skin_and_eyes(Image.open(TEXTURE_DIR / eye_file), skin, eyes)
+        mouth_map = recolor(Image.open(TEXTURE_DIR / mouth_file), SKIN_SOURCE, skin)
+
+        for name, image in (("body", body), ("hair", hair_map), ("eyes", eye_map), ("mouth", mouth_map)):
+            path = agent_dir / (name + ".png")
+            image.save(path, format="PNG", optimize=True)
+        print("ZETA_TEXTURES", profile["id"], eye_file, mouth_file)
+
+
+if __name__ == "__main__":
+    main()

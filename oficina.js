@@ -11,6 +11,9 @@
 //          proyectos:[{id,nombre,color,diagrama:[{etiqueta,valor}]}]}
 // onSeleccion(tipo, datos): tipo 'agente'|'proyecto', datos = objeto original de estado.
 import * as THREE from './lib/three.module.min.js';
+import { GLTFLoader } from './lib/three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from './lib/three/addons/loaders/DRACOLoader.js';
+import { modeloAgente } from './agent-models.js';
 import { cuentaAtras } from './cuenta-atras.js';
 import { normalizarTokens, fmtMillones, fmtFechaTokens } from './tokens.js';
 
@@ -320,10 +323,19 @@ class Cubo {
 }
 
 // ---------- planta ----------
-// 16 mesas: 4 filas de 4 en el open space. Pasillos entre filas a
+  // 16 mesas: 4 filas de 4 en el open space. Pasillos entre filas a
 // z = mesa.z + 1.62 (detrás de la silla), columna oeste x=-12.25 y este x=0.9.
 const MESAS = [];
 for (const z of [-5.4, -2.8, -0.2, 2.4]) for (const x of [-10.5, -7.5, -4.5, -1.5]) MESAS.push({ x, z });
+// Dieciséis puestos individuales y seis sillas libres en la mesa de reunión.
+const PUESTOS = [
+  ...MESAS.map(mesa => ({ mesa, x: mesa.x, z: mesa.z + 0.95, yaw: 0, reunion: false })),
+  ...Array.from({ length: 6 }, (_, i) => {
+    const a = i / 8 * Math.PI * 2 + 0.39;
+    const x = 8 + Math.cos(a) * 2.85, z = 5 + Math.sin(a) * 1.75;
+    return { mesa: { x, z: z - 0.95 }, x, z, yaw: Math.atan2(x - 8, z - 5), reunion: true };
+  }),
+];
 // huecos de pizarra en la sala de proyectos (7) + 1 en reuniones
 const PIZARRAS = [
   { x: 4.6, z: -9.94, ry: 0, frente: [4.6, -8.1] },
@@ -346,7 +358,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   estado = estado || {};
   let agentesDatos = (estado.agentes && estado.agentes.length ? estado.agentes : [
     { id: 'zeta', nombre: 'Zeta', rol: 'Coordinador', proyecto: 'demo', estado: 'trabajando', tarea: 'Coordinando el enjambre', color: PALETA[0], mesa: 0 },
-  ]).slice(0, 16);
+  ]).slice(0, PUESTOS.length);
   let proyectosDatos = (estado.proyectos && estado.proyectos.length ? estado.proyectos : [
     { id: 'demo', nombre: 'Proyecto demo', color: '#7c3aed', diagrama: [{ etiqueta: 'Avance', valor: 60 }] },
   ]);
@@ -495,7 +507,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   planta(-8.6, -9.25, 0.85); planta(3.1, 9.2, 0.9);
 
   // ----- mesas del open space (16) con PC, silla, teclado -----
-  const agenteEnMesa = i => agentesDatos.find(a => (a.mesa ?? -1) === i) || agentesDatos[i] || null;
+  const agenteEnMesa = i => agentesDatos[i] || null;
   MESAS.forEach((mesa, i) => {
     const ag = agenteEnMesa(i);
     const acento = ag ? (ag.color || PALETA[i % PALETA.length]) : '#94a3b8';
@@ -672,11 +684,14 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
 
   // ----- agentes -----
   const agentes = agentesDatos.map((datos, i) => {
-    const mesa = MESAS[clamp(datos.mesa ?? i, 0, MESAS.length - 1)];
+    const puesto = PUESTOS[Math.min(i, PUESTOS.length - 1)];
+    const mesa = puesto.mesa;
     const color = datos.color || PALETA[i % PALETA.length];
     const grupo = new THREE.Group();
-    grupo.position.set(mesa.x, 0, mesa.z + 0.95);
+    grupo.position.set(puesto.x, 0, puesto.z);
+    grupo.rotation.y = puesto.yaw;
     const cuerpo = new THREE.Group(); grupo.add(cuerpo);
+    const respaldo = new THREE.Group(); cuerpo.add(respaldo);
     const pielHex = PIELES[i % PIELES.length], peloHex = PELOS[i % PELOS.length];
     const pantalonHex = ['#334155', '#3f3a52', '#5b4636', '#263238'][i % 4];
     const matVC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
@@ -684,8 +699,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     const cuboTorso = new Cubo();
     cuboTorso.add(new THREE.CapsuleGeometry(0.215, 0.34, 6, 14), 0, 0.94, 0, { color });
     cuboTorso.cil(0.075, 0.09, 0.14, 0, 1.24, 0, { color: pielHex });
-    const torso = cuboTorso.construir(matVC, sombras); cuerpo.add(torso);
-    const cabeza = new THREE.Group(); cabeza.position.y = 1.44; cuerpo.add(cabeza);
+    const torso = cuboTorso.construir(matVC, sombras); respaldo.add(torso);
+    const cabeza = new THREE.Group(); cabeza.position.y = 1.44; respaldo.add(cabeza);
     const craneo = new THREE.Mesh(new THREE.SphereGeometry(0.205, 20, 16),
       new THREE.MeshStandardMaterial({ color: pielHex, roughness: 0.65 }));
     craneo.castShadow = sombras; cabeza.add(craneo);
@@ -703,7 +718,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     // insignia de estado en el pecho
     const insignia = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10),
       new THREE.MeshBasicMaterial({ color: COLOR_ESTADO[datos.estado] || color, toneMapped: false }));
-    insignia.position.set(0.11, 1.08, -0.19); cuerpo.add(insignia);
+      insignia.position.set(0.11, 1.08, -0.19); respaldo.add(insignia);
     // brazos con pivote en el hombro (manga + mano en una malla)
     const hacerBrazo = lado => {
       const pivote = new THREE.Group(); pivote.position.set(0.27 * lado, 1.14, 0);
@@ -711,7 +726,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       cubo.add(new THREE.CapsuleGeometry(0.07, 0.34, 5, 10), 0, -0.24, 0, { color });
       cubo.esf(0.065, 0, -0.5, 0, { color: pielHex, seg: 12 });
       pivote.add(cubo.construir(matVC, sombras));
-      pivote.rotation.z = lado * 0.16; cuerpo.add(pivote); return pivote;
+      pivote.rotation.z = lado * 0.16; respaldo.add(pivote); return pivote;
     };
     const brazoL = hacerBrazo(-1), brazoR = hacerBrazo(1);
     // piernas con pivote en la cadera (pantalón + zapato en una malla)
@@ -721,7 +736,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       cubo.add(new THREE.CapsuleGeometry(0.085, 0.4, 5, 10), 0, -0.27, 0, { color: pantalonHex });
       cubo.caja(0.13, 0.08, 0.26, 0, -0.55, -0.05, { color: '#f5efe2' });
       pivote.add(cubo.construir(matVC, false));
-      grupo.add(pivote); return pivote;
+      respaldo.add(pivote); return pivote;
     };
     const piernaL = hacerPierna(-1), piernaR = hacerPierna(1);
     // nombre flotante + burbuja
@@ -735,12 +750,156 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     grupo.traverse(o => { if (o.isMesh) { o.userData.seleccion = { tipo: 'agente', datos }; clicables.push(o); } });
     scene.add(grupo);
     return {
-      datos, mesa, grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, nombre, nombreInfo, burbuja, burbujaInfo, insignia,
+      datos, mesa, puesto, grupo, cuerpo, respaldo, cabeza, brazoL, brazoR, piernaL, piernaR, nombre, nombreInfo, burbuja, burbujaInfo, insignia,
+      modelRoot: null, mixer: null, acciones: new Map(), clipActual: '', huesos: null,
       fase: i * 1.7, pose: 0, // 0 sentado, 1 de pie
-      estadoAnim: 'sentado', ruta: [], indiceRuta: 0, espera: 0, destinoYaw: 0,
+      estadoAnim: 'sentado', ruta: [], indiceRuta: 0, espera: 0, destinoYaw: puesto.yaw,
       burbujaHasta: 0, proximaBurbuja: 3 + i * 2.3, velocidad: 1.55,
     };
   });
+
+  // Los GLB llegan en segundo plano; el avatar ligero queda visible hasta que
+  // termina cada carga. Draco reduce el peso de descarga de los 22 personajes.
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath('./lib/three/draco/');
+  dracoLoader.setDecoderConfig({ type: 'wasm' });
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setDRACOLoader(dracoLoader);
+  function clipAgente(ag) {
+    const estadoAgente = String(ag.datos.estado || '').toLowerCase();
+    if (ag.estadoAnim === 'ida' || ag.estadoAnim === 'vuelta') return 'Walk';
+    if (ag.datos.salud === 'vencido' || ag.datos.salud === 'sin-latido' || estadoAgente === 'error') return 'Error';
+    if (ag.estadoAnim === 'mirar') return estadoAgente === 'reunion' ? 'Greeting' : 'Thinking';
+    if (estadoAgente === 'descanso') return 'Waiting';
+    if (estadoAgente === 'fin' || ag.datos.ultimoTipo === 'fin') return 'Success';
+    if (estadoAgente === 'reunion') return 'Thinking';
+    return ag.estadoAnim === 'sentado' ? 'Working' : 'Idle';
+  }
+  const HUESOS_MODELO = [
+    'spine', 'spine.001', 'spine.005', 'upper_arm.L', 'upper_arm.R', 'forearm.L', 'forearm.R',
+    'hand.L', 'hand.R', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'foot.L', 'foot.R',
+  ];
+  function capturarHuesosModelo(modelo) {
+    const huesos = new Map();
+    modelo.traverse(obj => {
+      if (!obj.isSkinnedMesh || !obj.skeleton) return;
+      for (const hueso of obj.skeleton.bones) {
+        const nombre = hueso.name.replace(/^metarig[._ ]?/, '');
+        if (HUESOS_MODELO.includes(nombre) && !huesos.has(nombre)) {
+          huesos.set(nombre, { bone: hueso, position: hueso.position.clone(), quaternion: hueso.quaternion.clone() });
+        }
+      }
+    });
+    return huesos;
+  }
+  function cambiarClipAgente(ag) {
+    const nombreClip = clipAgente(ag);
+    if (nombreClip !== ag.clipActual) ag.clipActual = nombreClip;
+  }
+  function aplicarPoseModelo(ag, t) {
+    if (!ag.huesos || !ag.huesos.size) return;
+    const pose = new Map();
+    const poner = (nombre, rot = [0, 0, 0], pos = [0, 0, 0]) => pose.set(nombre, { rot, pos });
+    const fase = t * (ag.datos.estado === 'descanso' ? .9 : 1.8) + ag.fase;
+    const respiracion = Math.sin(fase);
+    const clip = ag.clipActual;
+    const sentado = clip === 'Working' || clip === 'Waiting' ||
+      (clip === 'Thinking' && ag.estadoAnim === 'sentado') || clip === 'Error' || clip === 'Success';
+    if (sentado) {
+      poner('spine', [0, 0, 0], [0, 0, -.34]);
+      poner('spine.001', [clip === 'Working' ? .055 : .035 + respiracion * .012, 0, respiracion * .012], [0, 0, .008 * respiracion]);
+      poner('thigh.L', [-1.15, 0, 0]); poner('thigh.R', [-1.15, 0, 0]);
+      poner('shin.L', [1.38, 0, 0]); poner('shin.R', [1.38, 0, 0]);
+      poner('upper_arm.L', [-1.0, 0, -.12]); poner('upper_arm.R', [-1.0, 0, .12]);
+      poner('forearm.L', [-.55, 0, .12]); poner('forearm.R', [-.55, 0, -.12]);
+      if (clip === 'Working') {
+        const tecleo = Math.sin(t * 9 + ag.fase) * .06;
+        poner('forearm.L', [-.62 + tecleo, 0, .12]); poner('forearm.R', [-.62 - tecleo, 0, -.12]);
+        poner('hand.L', [tecleo * .5, 0, 0]); poner('hand.R', [-tecleo * .5, 0, 0]);
+      } else if (clip === 'Thinking') {
+        poner('upper_arm.R', [-.62, 0, .18]); poner('forearm.R', [-1.2, 0, -.35]);
+        poner('spine.005', [.10, 0, -.12]);
+      } else if (clip === 'Error') {
+        poner('upper_arm.R', [-.72, 0, .12]); poner('forearm.R', [-1.45, 0, -.24]);
+        poner('spine.005', [.14, 0, .08]);
+      } else if (clip === 'Success') {
+        poner('upper_arm.L', [-2.0, 0, -.3]); poner('upper_arm.R', [-2.0, 0, .3]);
+        poner('forearm.L', [-.55, 0, .08]); poner('forearm.R', [-.55, 0, -.08]);
+      }
+    } else if (clip === 'Walk') {
+      const paso = Math.sin(t * 8.5 + ag.fase);
+      poner('thigh.L', [.48 * paso, 0, 0]); poner('thigh.R', [-.48 * paso, 0, 0]);
+      poner('shin.L', [.18 * Math.max(0, -paso), 0, 0]); poner('shin.R', [.18 * Math.max(0, paso), 0, 0]);
+      poner('upper_arm.L', [-.32 * paso, 0, -.08]); poner('upper_arm.R', [.32 * paso, 0, .08]);
+      poner('spine.001', [.035, 0, 0], [0, 0, .015 * Math.abs(paso)]);
+    } else if (clip === 'Greeting') {
+      poner('upper_arm.R', [-2.2, 0, .15]);
+      poner('forearm.R', [.10 + Math.sin(t * 5 + ag.fase) * .24, 0, 0]);
+      poner('spine.005', [-.02, 0, .05]);
+    } else if (clip === 'Thinking') {
+      poner('upper_arm.R', [-.62, 0, .18]); poner('forearm.R', [-1.2, 0, -.35]);
+      poner('spine.005', [.10, 0, -.12]);
+    } else {
+      poner('spine.001', [.015 * respiracion, 0, .015 * respiracion], [0, 0, .012 * respiracion]);
+      poner('spine.005', [.018 * respiracion, 0, .02 * respiracion]);
+    }
+    const delta = new THREE.Quaternion();
+    const euler = new THREE.Euler(0, 0, 0, 'XYZ');
+    const pos = new THREE.Vector3();
+    for (const [nombre, base] of ag.huesos) {
+      const actual = pose.get(nombre);
+      base.bone.position.copy(base.position);
+      base.bone.quaternion.copy(base.quaternion);
+      if (!actual) continue;
+      euler.set(actual.rot[0], actual.rot[1], actual.rot[2], 'XYZ');
+      delta.setFromEuler(euler);
+      base.bone.quaternion.multiply(delta);
+      pos.set(actual.pos[0], actual.pos[1], actual.pos[2]);
+      base.bone.position.add(pos);
+    }
+  }
+  const colaModelos = [...agentes];
+  let cargasModelos = 0;
+  const limiteModelos = esTactil ? 2 : 4;
+  function procesarColaModelos() {
+    while (cargasModelos < limiteModelos && colaModelos.length) {
+      const ag = colaModelos.shift();
+      const ruta = modeloAgente(ag.datos.id);
+      if (!ruta) continue;
+      cargasModelos++;
+      const completar = () => { cargasModelos--; procesarColaModelos(); };
+      const contenedorModelo = new THREE.Group();
+      contenedorModelo.visible = false;
+      ag.modelRoot = contenedorModelo;
+      ag.cuerpo.add(contenedorModelo);
+      gltfLoader.load(ruta, gltf => {
+        if (destruido) { completar(); return; }
+        const modelo = gltf.scene;
+        const caja = new THREE.Box3().setFromObject(modelo);
+        const alto = Math.max(.001, caja.max.y - caja.min.y);
+        const escala = 1.78 / alto;
+        modelo.scale.setScalar(escala);
+        modelo.position.y = -caja.min.y * escala;
+        modelo.traverse(obj => {
+          if (!obj.isMesh) return;
+          obj.castShadow = sombras;
+          obj.receiveShadow = sombras;
+          obj.userData.seleccion = { tipo: 'agente', datos: ag.datos };
+          clicables.push(obj);
+        });
+        ag.huesos = capturarHuesosModelo(modelo);
+        contenedorModelo.add(modelo);
+        ag.respaldo.visible = false;
+        contenedorModelo.visible = true;
+        cambiarClipAgente(ag);
+        completar();
+      }, undefined, error => {
+        console.warn('No se pudo cargar el personaje ' + ag.datos.id, error);
+        completar();
+      });
+    }
+  }
+  procesarColaModelos();
 
   // ----- personas humanas (presencia remota) -----
   // Avatar simple y bonito en 2 draw calls (cuerpo fusionado con color por
@@ -1193,7 +1352,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     ag.rutaIda = salida; ag.rutaVuelta = vuelta;
   }
   function lanzarPaseoAgente(t) {
-    const libres = agentes.filter(a => a.estadoAnim === 'sentado');
+    const libres = agentes.filter(a => a.estadoAnim === 'sentado' && !a.puesto.reunion);
     if (!libres.length) { proximoPaseoAgente = t + 8; return; }
     const ag = libres[Math.floor(Math.random() * libres.length)];
     if (ag.datos.estado === 'descanso') rutaAgente(ag, { tipo: 'cafe' });
@@ -1264,6 +1423,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     ag.piernaL.rotation.x = lerp(1.32, paso * 0.55, p);
     ag.piernaR.rotation.x = lerp(1.32, -paso * 0.55, p);
     for (const pierna of [ag.piernaL, ag.piernaR]) pierna.position.y = lerp(0.6, 0.98, p);
+    cambiarClipAgente(ag);
+    aplicarPoseModelo(ag, t);
     ag.nombre.position.y = lerp(2.0, 2.42, p);
     ag.burbuja.position.y = lerp(2.48, 2.9, p);
     // burbujas ocasionales
@@ -1471,7 +1632,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       }
     }
     if (Array.isArray(nuevo.agentes)) {
-      agentesDatos = nuevo.agentes.slice(0, 16);
+      agentesDatos = nuevo.agentes.slice(0, PUESTOS.length);
       agentes.forEach((ag, i) => {
         const datos = agentesDatos.find(a => a.id === ag.datos.id) || agentesDatos[i];
         if (!datos || JSON.stringify(datos) === JSON.stringify(ag.datos)) return;
@@ -1508,6 +1669,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     joyBase.remove();
     for (const av of personasVivas.values()) quitarPersona(av);
     personasVivas.clear();
+    for (const ag of agentes) if (ag.mixer) ag.mixer.stopAllAction();
     geoAnillo.dispose();
     matPersona.dispose();
     scene.traverse(o => {
@@ -1519,6 +1681,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         }
       }
     });
+    dracoLoader.dispose();
     renderer.dispose();
   }
 

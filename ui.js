@@ -22,6 +22,7 @@
 
 import { cuentaAtras } from './cuenta-atras.js';
 import { normalizarTokens, fmtMillones, fmtFechaTokens } from './tokens.js';
+import { retratoAgente } from './agent-models.js';
 
 const SALAS = [
   { id: 'entrada', nombre: 'Entrada', icono: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><path d="M12.5 12h.01"/>' },
@@ -54,6 +55,14 @@ function iniciales(nombre) {
   const partes = String(nombre || '?').trim().split(/\s+/).filter(Boolean);
   if (!partes.length) return '?';
   return (partes[0][0] + (partes.length > 1 ? partes[1][0] : '')).toUpperCase();
+}
+
+function pintarRetrato(avatar, agente) {
+  const retrato = retratoAgente(agente && agente.id);
+  if (!retrato) return;
+  avatar.classList.add('oz-avatar-retrato');
+  avatar.style.setProperty('--oz-agent-portrait', `url("${retrato}")`);
+  avatar.textContent = '';
 }
 
 function formatearFecha(valor) {
@@ -604,6 +613,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
       (agente.salud ? ' oz-avatar-' + agente.salud : ''), iniciales(agente.nombre));
     avatar.setAttribute('aria-hidden', 'true');
     if (agente.color) avatar.style.setProperty('--oz-agent-color', agente.color);
+    pintarRetrato(avatar, agente);
 
     const info = el('span', 'oz-agent-info');
     const nombreFila = el('span', 'oz-agent-name');
@@ -727,6 +737,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
         iniciales(d.nombre));
       avatar.setAttribute('aria-hidden', 'true');
       if (d.color) avatar.style.setProperty('--oz-agent-color', d.color);
+      pintarRetrato(avatar, d);
       const textos = el('div');
       textos.append(el('p', 'oz-ficha-kicker', 'Agente'));
       const titulo = el('h2', 'oz-ficha-title', d.nombre || 'Agente');
@@ -734,6 +745,14 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
       textos.append(titulo);
       cabecera.append(avatar, textos);
       fichaContenido.append(cabecera);
+      const creditoModelo = el('p', 'oz-modelo-credit');
+      creditoModelo.append(document.createTextNode('Modelo base b-MAG · '));
+      const enlaceModelo = el('a', null, 'murilo.kleine · CC BY 4.0 ↗');
+      enlaceModelo.href = 'https://sketchfab.com/3d-models/rigged-anime-girl-outfits-facial-expressions-7deb2ee3b4da42769c2578e5d761a73c';
+      enlaceModelo.target = '_blank';
+      enlaceModelo.rel = 'noopener noreferrer';
+      creditoModelo.append(enlaceModelo);
+      fichaContenido.append(creditoModelo);
       if (d.estado) fichaContenido.append(el('span', 'oz-estado-chip', d.estado));
       const alerta = alertaDe(d);
       if (alerta.motivos.length) {

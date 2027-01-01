@@ -395,6 +395,17 @@
   box-shadow: inset 0 0 0 2px rgba(255, 240, 220, 0.35);
 }
 
+.oz-avatar-retrato {
+  overflow: hidden;
+  background-color: var(--oz-agent-color, #8a6a4a);
+  background-image: linear-gradient(180deg, rgba(20, 18, 31, 0.02), rgba(20, 18, 31, 0.18)),
+    var(--oz-agent-portrait);
+  background-position: center 26%;
+  background-size: cover;
+  color: transparent;
+  text-shadow: none;
+}
+
 .oz-avatar::after {
   content: "";
   position: absolute;
@@ -1116,6 +1127,24 @@
 .oz-avatar-sin-latido::after { background: var(--oz-warn); }
 .oz-avatar-vencido::after { background: var(--oz-danger); }
 .oz-avatar-descanso::after { background: var(--oz-faint); }
+
+.oz-modelo-credit {
+  margin: 4px 0 12px 58px;
+  color: var(--oz-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.oz-modelo-credit a {
+  color: var(--oz-faint);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.oz-modelo-credit a:hover,
+.oz-modelo-credit a:focus-visible {
+  color: var(--oz-text);
+}
 
 .oz-ficha-alerta {
   margin: 12px 0 0;
