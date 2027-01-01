@@ -1415,13 +1415,35 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       obj.modeloBaseY = baseY;
       if (gltf.animations?.length) {
         obj.modeloMixer = new THREE.AnimationMixer(modelo);
-        for (const clip of gltf.animations) obj.modeloMixer.clipAction(clip).play();
+        obj.modeloAcciones = new Map();
+        for (const clip of gltf.animations) {
+          const accion = obj.modeloMixer.clipAction(clip);
+          accion.stop();
+          obj.modeloAcciones.set(clip.name.toLowerCase(), accion);
+        }
+        const inicial = obj.modeloAcciones.get('work') || obj.modeloAcciones.get('idle');
+        if (inicial) {
+          inicial.reset(); inicial.setLoop(THREE.LoopRepeat, Infinity); inicial.fadeIn(0.35); inicial.play();
+          obj.modeloClipActual = inicial;
+        }
       }
       obj.grupo.add(modelo);
       obj.proc.visible = false;
       if (obj.vrm) { obj.vrm.dispose(); obj.vrm = null; }
       if (obj.insignia) obj.insignia.visible = false;
     }, undefined, () => instalarVRM(obj, def));
+  }
+  function seleccionarClipModelo(obj, nombre, dt) {
+    const siguiente = obj.modeloAcciones?.get(nombre);
+    if (!siguiente || siguiente === obj.modeloClipActual) return;
+    const anterior = obj.modeloClipActual;
+    siguiente.reset();
+    siguiente.setLoop(THREE.LoopRepeat, Infinity);
+    siguiente.clampWhenFinished = false;
+    siguiente.fadeIn(Math.max(0.14, Math.min(0.28, dt * 12)));
+    siguiente.play();
+    if (anterior) anterior.crossFadeTo(siguiente, Math.max(0.14, Math.min(0.28, dt * 12)), true);
+    obj.modeloClipActual = siguiente;
   }
   const geoProxy = new THREE.BoxGeometry(0.66, 1.85, 0.66);
   const matProxy = new THREE.MeshBasicMaterial({ visible: false });
@@ -2071,7 +2093,11 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       ag.modelo.rotation.z = caminando
         ? Math.sin(cicloPaso) * 0.035
         : Math.sin(t * 1.35 + ag.fase) * (tecleando ? 0.012 : 0.018);
-      if (ag.modeloMixer) ag.modeloMixer.update(dt);
+      if (ag.modeloAcciones?.size) {
+        const nombreClip = celebrando ? 'celebrate' : caminando ? 'walk' : tecleando ? 'work' : 'idle';
+        seleccionarClipModelo(ag, nombreClip, dt);
+        ag.modeloMixer.update(dt);
+      } else {
 
       const girar = (nombre, x = 0, y = 0, z = 0) => {
         const dato = ag.rig?.get(nombre);
@@ -2113,6 +2139,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
           }
         }
         for (let falange = 1; falange <= 3; falange++) girar(`thumb.0${falange}.${lado}`, tecleando ? 0.12 + golpecito * 0.08 : 0, 0, 0);
+      }
       }
     }
     // burbujas ocasionales
