@@ -1,11 +1,19 @@
 import bpy, math, sys, os
-from mathutils import Euler
+from mathutils import Euler, Quaternion
 src, dst = sys.argv[-2], sys.argv[-1]
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=src)
 arm=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
 pose=arm.pose.bones
-rest={n:pb.rotation_quaternion.copy() for n,pb in pose.items()}
+arm.animation_data_create()
+arm.animation_data.action=None
+for pb in pose:
+ pb.rotation_mode='QUATERNION'
+ pb.rotation_quaternion=Quaternion((1,0,0,0))
+ pb.location=(0,0,0)
+ pb.scale=(1,1,1)
+bpy.context.view_layer.update()
+rest={n:Quaternion((1,0,0,0)) for n in pose.keys()}
 for a in list(bpy.data.actions): bpy.data.actions.remove(a)
 scene=bpy.context.scene
 fps=24
@@ -43,8 +51,8 @@ def work(p,fr):
  apply('spine.003',-.10+math.sin(p)*.012,0,0)
  apply('spine.005',-.08+math.sin(p*2)*.025,math.sin(p)*.035,0)
  for side,sgn in [('L',1),('R',-1)]:
-  apply('upper_arm.'+side,-.58+tap*.055*sgn,0,sgn*.20)
-  apply('forearm.'+side,-1.12+tap*.09*sgn,sgn*.08,sgn*.04)
+  apply('upper_arm.'+side,-.30+tap*.045*sgn,-sgn*.22,sgn*.03)
+  apply('forearm.'+side,-.80+tap*.10*sgn,-sgn*.35,0)
   apply('hand.'+side,-.10+tap*.12,0,0)
   apply('thigh.'+side,1.02+math.sin(p+sgn)*.025,0,0)
   apply('shin.'+side,-1.18+math.sin(p+sgn)*.025,0,0)
@@ -61,8 +69,9 @@ def walk(p,fr):
  for side,sgn in [('L',1),('R',-1)]:
   leg=swing*sgn
   armSwing=math.sin(p+math.pi)*sgn
-  apply('upper_arm.'+side,armSwing*.78,0,sgn*.06)
-  apply('forearm.'+side,-.22+abs(armSwing)*.12,0,0)
+  apply('upper_arm.'+side,armSwing*.22,0,0)
+  apply('forearm.'+side,-.65+abs(armSwing)*.40,0,0)
+  apply('hand.'+side,armSwing*.12,0,0)
   apply('hand.'+side,0,0,0)
   apply('thigh.'+side,leg*.62,0,0)
   apply('shin.'+side,max(0,-leg)*.85,0,0)

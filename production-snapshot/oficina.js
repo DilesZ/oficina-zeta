@@ -2086,13 +2086,13 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       const cicloPaso = t * 8.5 + ag.fase;
       const asiento = 1 - p;
       ag.modelo.position.y = ag.modeloBaseY - asiento * 0.34 + (caminando
-        ? Math.abs(Math.cos(cicloPaso)) * 0.055
+        ? Math.sin(cicloPaso) * 0.006
         : celebrando ? Math.abs(Math.sin(t * 9 + ag.fase)) * 0.075
         : tecleando ? respiracion * 0.009 : respiracion * 0.014);
-      ag.modelo.rotation.x = caminando ? -0.055 : tecleando ? 0.018 : 0;
+      ag.modelo.rotation.x = caminando ? -0.012 : tecleando ? 0.006 : 0;
       ag.modelo.rotation.z = caminando
-        ? Math.sin(cicloPaso) * 0.035
-        : Math.sin(t * 1.35 + ag.fase) * (tecleando ? 0.012 : 0.018);
+        ? Math.sin(cicloPaso) * 0.012
+        : Math.sin(t * 1.35 + ag.fase) * (tecleando ? 0.006 : 0.01);
       if (ag.modeloAcciones?.size) {
         const nombreClip = celebrando ? 'celebrate' : caminando ? 'walk' : tecleando ? 'work' : 'idle';
         seleccionarClipModelo(ag, nombreClip, dt);
