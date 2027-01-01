@@ -1402,7 +1402,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       obj.rigEuler = new THREE.Euler();
       modelo.traverse(m => {
         if (m.isMesh) { m.castShadow = sombras; m.receiveShadow = sombras; }
-        if (m.isBone) obj.rig.set(m.name, { bone: m, base: m.quaternion.clone(), delta: new THREE.Quaternion() });
+        if (m.isBone) obj.rig.set(m.name, {
+          bone: m, base: m.quaternion.clone(), delta: new THREE.Quaternion(), objetivo: new THREE.Quaternion(),
+        });
       });
       obj.modelo = modelo;
       obj.modeloBaseY = baseY;
@@ -2069,7 +2071,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         const dato = ag.rig?.get(nombre);
         if (!dato) return;
         dato.delta.setFromEuler(ag.rigEuler.set(x, y, z));
-        dato.bone.quaternion.copy(dato.base).multiply(dato.delta);
+        dato.objetivo.copy(dato.base).multiply(dato.delta);
+        dato.bone.quaternion.slerp(dato.objetivo, Math.min(1, dt * 9));
       };
       const pasoPierna = caminando ? Math.sin(cicloPaso) : 0;
       const pasoBrazo = caminando ? Math.sin(cicloPaso + Math.PI) : 0;
