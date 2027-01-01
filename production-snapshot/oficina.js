@@ -1960,7 +1960,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   const btnProyector = botonOficina('📽', 'Proyector de la sala (tecla R)', 238, () => alternarProyector(salaActual()));
 
   // ----- comportamiento de agentes: teclear, pasear a la pizarra/café/reunión -----
-  let proximoPaseoAgente = 6;
+  let proximoPaseoAgente = 2;
   function rutaAgente(ag, destino) {
     const { mesa } = ag;
     const PUERTAS = { cafe: -8.5, disenadores: 13.5, musical: 12.5, reuniones: 0.5, proyectos: 0.8 };
@@ -1981,8 +1981,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       .concat([[mesa.x + 1.45, mesa.z + 0.95], [mesa.x, mesa.z + 0.95]]);
   }
   function lanzarPaseoAgente(t) {
+    const paseando = agentes.filter(a => a.estadoAnim !== 'sentado').length;
+    if (paseando >= 5) { proximoPaseoAgente = t + 1.5; return; }
     const libres = agentes.filter(a => a.estadoAnim === 'sentado');
-    if (!libres.length) { proximoPaseoAgente = t + 8; return; }
+    if (!libres.length) { proximoPaseoAgente = t + 1.5; return; }
     const ag = libres[Math.floor(Math.random() * libres.length)];
     const esDisenador = ['graficos-3d', 'personajes', 'interfaz', 'game-feel'].includes(ag.datos.id) ||
       /diseñ|personaje|gráfic|retrato|paleta|visual|interfaz/i.test((ag.datos.rol || '') + ' ' + (ag.datos.tarea || ''));
@@ -1996,7 +1998,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       rutaAgente(ag, { tipo: 'pizarra', frente: [piz.frente.x, piz.frente.z], normal: piz.normal });
     }
     ag.estadoAnim = 'levantarse'; ag.espera = 0;
-    proximoPaseoAgente = t + 16 + Math.random() * 14;
+    proximoPaseoAgente = t + 2.5 + Math.random() * 1.5;
   }
   function caminarHacia(ag, dt) {
     const meta = ag.ruta[ag.indiceRuta];
