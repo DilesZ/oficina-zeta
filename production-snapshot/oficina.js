@@ -1396,8 +1396,15 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       const alto = Math.max(.001, caja.max.y - caja.min.y);
       const escala = 1.78 / alto;
       modelo.scale.setScalar(escala);
-      modelo.position.y = -caja.min.y * escala;
+      const baseY = -caja.min.y * escala;
+      modelo.position.y = baseY;
       modelo.traverse(m => { if (m.isMesh) { m.castShadow = sombras; m.receiveShadow = sombras; } });
+      obj.modelo = modelo;
+      obj.modeloBaseY = baseY;
+      if (gltf.animations?.length) {
+        obj.modeloMixer = new THREE.AnimationMixer(modelo);
+        for (const clip of gltf.animations) obj.modeloMixer.clipAction(clip).play();
+      }
       obj.grupo.add(modelo);
       obj.proc.visible = false;
       if (obj.vrm) { obj.vrm.dispose(); obj.vrm = null; }
@@ -2038,6 +2045,21 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       t, fase: ag.fase,
       salto: celebrando ? Math.abs(Math.sin(t * 9 + ag.fase)) * 0.09 : 0,
     }, dt);
+    // Los GLB de agentes pueden venir sin clips. Mantén vida en reposo y
+    // acompaña el paseo con respiración, balanceo y pequeños saltos.
+    if (ag.modelo) {
+      const respiracion = Math.sin(t * 2.1 + ag.fase);
+      const cicloPaso = t * 8.5 + ag.fase;
+      ag.modelo.position.y = ag.modeloBaseY + (caminando
+        ? Math.abs(Math.cos(cicloPaso)) * 0.045
+        : celebrando ? Math.abs(Math.sin(t * 9 + ag.fase)) * 0.075
+        : tecleando ? respiracion * 0.009 : respiracion * 0.014);
+      ag.modelo.rotation.x = caminando ? -0.055 : tecleando ? 0.018 : 0;
+      ag.modelo.rotation.z = caminando
+        ? Math.sin(cicloPaso) * 0.035
+        : Math.sin(t * 1.35 + ag.fase) * (tecleando ? 0.012 : 0.018);
+      if (ag.modeloMixer) ag.modeloMixer.update(dt);
+    }
     // burbujas ocasionales
     if (t > ag.proximaBurbuja && tecleando) {
       const cuentaB = cuentaAtras(ag.datos);
