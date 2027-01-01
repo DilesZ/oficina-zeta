@@ -72,9 +72,11 @@ def work(p,fr):
   point_bone('upper_arm.'+side,(sgn*.045,-.10+tap*.025,-.33))
   point_bone('forearm.'+side,(sgn*.02,-.33+tap*.045,-.13-max(0,tap)*.035))
   apply('hand.'+side,.10+max(0,tap)*.18,0,sgn*(.035+tap*.04))
-  apply('thigh.'+side,1.02+math.sin(p+sgn)*.025,0,0)
-  apply('shin.'+side,-1.18+math.sin(p+sgn)*.025,0,0)
-  apply('foot.'+side,.18,0,0)
+  # Seated at the desk: thighs point forward, knees stay ahead of the chair,
+  # shins angle back down to the floor, and toes point toward the keyboard.
+  point_bone('thigh.'+side,(0,-.93,-.36))
+  point_bone('shin.'+side,(0,.68,-.73))
+  point_bone('foot.'+side,(0,-.985,-.17))
   for finger_index,finger in enumerate(('index','middle','ring','pinky')):
    pulse=max(0,math.sin(p*6+offset+finger_index*.9))
    for joint in range(1,4):
