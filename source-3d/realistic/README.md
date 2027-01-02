@@ -1,6 +1,6 @@
 # Personajes PBR gratuitos
 
-Este flujo crea dos NPC adultos para Oficina Zeta con Blender y MPFB, sin servicios de pago ni créditos. Los dos GLB listos para Three.js están en `production-snapshot/models/agents/pbr/` y se asignan entre todos los agentes con una selección estable por ID.
+Este flujo crea dos NPC adultos para Oficina Zeta con Blender y MPFB, sin servicios de pago ni créditos. Los dos GLB listos para Three.js están en `production-snapshot/models/agents/pbr/`; se asignan con una selección estable por ID, con variaciones propias de altura y tonos de pelo, piel, ropa y calzado para cada agente.
 
 ## Construcción
 
