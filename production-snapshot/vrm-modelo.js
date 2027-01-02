@@ -180,7 +180,7 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     const original = o.material;
     const nombreMat = String(original.name || '').toLowerCase();
     const esCaraTrunks = def.nombre === 'Trunks' && !!o.morphTargetDictionary;
-    const recolorearCaraTrunks = esCaraTrunks && ['iris', 'iris2', 'pelo'].includes(nombreMat);
+    const recolorearCaraTrunks = esCaraTrunks && ['iris', 'iris2', 'pupila', 'pelo'].includes(nombreMat);
     // El optimizador quitó NORMAL y dejó materiales unlit (pegatina plana):
     // recalcular normales y pasar a toon cel + rim = personaje iluminado.
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
@@ -188,8 +188,8 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     const mat = materialToon({
       map: original.map || null,
       // Pixal3D trae el color por vértice, sin textura: sin esto, blanco.
-      // COLOR_0 del GLB conserva el naranja original de los iris y el tono
-      // oscuro de las cejas. En estas tres primitivas faciales se desactiva
+      // COLOR_0 del GLB conserva el naranja original de los ojos y el tono
+      // oscuro de las cejas. En estas primitivas faciales se desactiva
       // para que el color de identidad de Trunks sea el que se vea.
       vertexColors: !!o.geometry.attributes.color && !recolorearCaraTrunks,
       // Trunks combina COLOR_0 con baseColorFactor. Poner blanco aquí
@@ -209,7 +209,10 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     // nombre dentro de la malla facial (que tiene morph targets), no por nodo.
     if (esCaraTrunks) {
       if (nombreMat === 'iris') mat.color.set(def.ojos || '#2563eb');
-      if (nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb').multiplyScalar(0.58);
+      // iris e iris2 son dos capas de cada ojo. Mantener ambas azules evita
+      // que una capa naranja original haga que un ojo parezca de otro color.
+      if (nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb');
+      if (nombreMat === 'pupila') mat.color.set('#172554');
       if (nombreMat === 'pelo') mat.color.set(def.pelo || '#9aa7e8');
     }
     materialesClonados.push(mat);
