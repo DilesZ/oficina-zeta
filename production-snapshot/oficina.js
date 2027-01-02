@@ -1517,6 +1517,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
           modelo.position.y = baseY;
           obj.rig = new Map();
           obj.rigEuler = new THREE.Euler();
+          obj.gazeDelta = new THREE.Quaternion();
           const registrarHueso = hueso => {
             if (!hueso?.isBone || obj.rig.has(hueso.name)) return;
             obj.rig.set(hueso.name, {
@@ -1566,7 +1567,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     siguiente.clampWhenFinished = false;
     siguiente.fadeIn(Math.max(0.14, Math.min(0.28, dt * 12)));
     siguiente.play();
-    if (anterior) anterior.crossFadeTo(siguiente, Math.max(0.14, Math.min(0.28, dt * 12)), true);
+    if (anterior) {
+      anterior.timeScale = 1;
+      anterior.crossFadeTo(siguiente, Math.max(0.14, Math.min(0.28, dt * 12)), true);
+    }
     obj.modeloClipActual = siguiente;
   }
   const geoProxy = new THREE.BoxGeometry(0.66, 1.85, 0.66);
@@ -1624,7 +1628,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       datos, def, mesa, grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, nombre, nombreInfo, burbuja, burbujaInfo, insignia, anilloEstado,
       fase: i * 1.7, pose: 0, // 0 sentado, 1 de pie
       estadoAnim: 'sentado', ruta: [], indiceRuta: 0, espera: 0, destinoYaw: 0,
-      burbujaHasta: 0, proximaBurbuja: 3 + i * 2.3, velocidad: 1.55, celebraHasta: 0, proximaCelebracion: 14 + i * 3.1,
+      burbujaHasta: 0, proximaBurbuja: 3 + i * 2.3,
+      velocidad: 1.42 + ((i * 37) % 25) / 100,
+      celebraHasta: 0, celebracionPendiente: false,
       proc, vrm: null, cancelado: false,
     };
     return agente;
@@ -2206,19 +2212,21 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       ag.pose = Math.max(0, ag.pose - dt / 0.55);
       if (ag.pose <= 0) { ag.estadoAnim = 'sentado'; ag.grupo.rotation.y = 0; }
     }
-    // celebración anime ocasional sentado: brazos arriba, saltito y burbuja
-    if (tecleando && t > ag.proximaCelebracion) {
-      ag.celebraHasta = t + 1.7;
-      ag.proximaCelebracion = t + 26 + Math.random() * 22;
-      mostrarBurbuja(ag, '¡Lo tenemos! ✦', t, 2.2);
+    // Celebra un cierre real de tarea cuando vuelve a su puesto; las tareas
+    // bloqueadas o reasignadas por Gojo no cuentan como trabajo terminado.
+    if (tecleando && ag.celebracionPendiente) {
+      ag.celebracionPendiente = false;
+      ag.celebraHasta = t + 1.8;
+      mostrarBurbuja(ag, '¡Tarea terminada! ✦', t, 2.4);
     }
     const celebrando = tecleando && t < ag.celebraHasta;
     const p = suave(ag.pose);
     const ritmo = ag.datos.estado === 'descanso' ? 0.45 : 1;
     const tecleo = tecleando ? Math.sin(t * 9 * ritmo + ag.fase) : 0;
-    const paso = caminando ? Math.sin(t * 8.5 + ag.fase) : 0;
+    const cadencia = 8.5 * (ag.velocidad / 1.55);
+    const paso = caminando ? Math.sin(t * cadencia + ag.fase) : 0;
     ag.cuerpo.position.y = p * 0.4 + (celebrando ? Math.abs(Math.sin(t * 9 + ag.fase)) * 0.09
-      : caminando ? Math.abs(Math.cos(t * 8.5 + ag.fase)) * (ag.vrm ? 0.018 : 0.045) : tecleando ? Math.sin(t * 9 * ritmo + ag.fase) * 0.008 : 0);
+      : caminando ? Math.abs(Math.cos(t * cadencia + ag.fase)) * (ag.vrm ? 0.018 : 0.045) : tecleando ? Math.sin(t * 9 * ritmo + ag.fase) * 0.008 : 0);
     ag.cuerpo.rotation.x = lerp(ag.datos.estado === 'descanso' && tecleando ? 0.09 : -0.05, caminando ? -0.07 : 0, p);
     ag.cabeza.rotation.x = lerp(tecleando ? -0.16 + Math.sin(t * 1.7 + ag.fase) * 0.05 : -0.05, ag.estadoAnim === 'mirar' ? 0.06 : 0, p);
     ag.cabeza.rotation.y = tecleando ? Math.sin(t * 0.6 + ag.fase) * 0.14 : 0;
@@ -2248,7 +2256,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     ag.burbuja.position.y = ag.vrm ? lerp(2.26, 2.56, p) : lerp(2.62, 3.04, p);
     if (ag.vrm) ag.vrm.animar({
       dePie: p, tecleando, caminando: caminando ? 1 : 0, paso,
-      pasoAngulo: t * 8.5 + ag.fase, velocidad: caminando ? ag.velocidad : 0, celebrando,
+      pasoAngulo: t * cadencia + ag.fase, velocidad: caminando ? ag.velocidad : 0, celebrando,
       senalando: ag.estadoAnim === 'mirar',
       cabezaX: ag.cabeza.rotation.x, cabezaY: ag.cabeza.rotation.y, cabezaZ: ag.cabeza.rotation.z,
       t, fase: ag.fase,
@@ -2258,7 +2266,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     // acompaña el paseo con respiración, balanceo y pequeños saltos.
     if (ag.modelo) {
       const respiracion = Math.sin(t * 2.1 + ag.fase);
-      const cicloPaso = t * 8.5 + ag.fase;
+      const cicloPaso = t * cadencia + ag.fase;
       const asiento = 1 - p;
       ag.modelo.position.y = ag.modeloBaseY - asiento * 0.34 + (caminando
         ? Math.sin(cicloPaso) * 0.006
@@ -2275,6 +2283,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         const sentadoOTransicion = tecleando || ag.estadoAnim === 'levantarse' || ag.estadoAnim === 'sentarse';
         const nombreClip = celebrando ? 'celebrate' : caminando ? 'walk' : sentadoOTransicion ? 'work' : 'idle';
         seleccionarClipModelo(ag, nombreClip, dt);
+        if (ag.modeloClipActual) {
+          ag.modeloClipActual.timeScale = caminando ? ag.velocidad / 1.55
+            : tecleando && ag.datos.estado === 'descanso' ? 0.48 : 1;
+        }
         ag.modeloMixer.update(dt);
       } else {
 
@@ -2319,6 +2331,24 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         }
         for (let falange = 1; falange <= 3; falange++) girar(`thumb.0${falange}.${lado}`, tecleando ? 0.12 + golpecito * 0.08 : 0, 0, 0);
       }
+      }
+      if (ag.modeloAcciones?.size) {
+        const cuello = ag.rig?.get('spine.005');
+        if (cuello?.bone && ag.gazeDelta) {
+          const dx = jugador.pos.x - ag.grupo.position.x;
+          const dz = jugador.pos.z - ag.grupo.position.z;
+          const distancia = Math.hypot(dx, dz);
+          const cerca = clamp((5.5 - distancia) / 4.5, 0, 1);
+          const atencion = cerca * cerca * (3 - 2 * cerca);
+          const yawJugador = Math.atan2(-dx, -dz);
+          const giroJugador = clamp(anguloCorto(ag.grupo.rotation.y, yawJugador), -0.34, 0.34) * atencion;
+          const inclinacionJugador = Math.atan2(1.55 - (1.42 + jugador.altura), Math.max(0.35, distancia)) * atencion;
+          const gesto = ag.estadoAnim === 'mirar' ? 0.3 : 1;
+          const mirarLado = giroJugador + Math.sin(t * 0.63 + ag.fase) * 0.034 * gesto;
+          const mirarAbajo = inclinacionJugador + Math.sin(t * 0.47 + ag.fase * 1.3) * 0.016 * gesto;
+          ag.gazeDelta.setFromEuler(ag.rigEuler.set(mirarAbajo, mirarLado, Math.sin(t * 0.55 + ag.fase) * 0.009));
+          cuello.bone.quaternion.multiply(ag.gazeDelta);
+        }
       }
     }
     // burbujas ocasionales
@@ -2573,6 +2603,11 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         const datos = agentesDatos.find(a => a.id === ag.datos.id) || agentesDatos[i];
         if (!datos || JSON.stringify(datos) === JSON.stringify(ag.datos)) return;
         const tareaCambio = datos.tarea && datos.tarea !== ag.datos.tarea;
+        const tareaSistema = /^(?:Bloqueada por Gojo;|Reasignada por Gojo a )/i.test(String(datos.tarea || ''));
+        if (ag.datos.tareaAbierta === true && datos.tareaAbierta === false &&
+            datos.ultimoTipo === 'fin' && !tareaSistema) {
+          ag.celebracionPendiente = true;
+        }
         const nombreCambio = datos.nombre !== ag.datos.nombre || datos.estado !== ag.datos.estado || datos.color !== ag.datos.color;
         Object.assign(ag.datos, datos);
         ag.insignia.material.color.set(COLOR_ESTADO[datos.estado] || datos.color || '#22c55e');
