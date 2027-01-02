@@ -1503,36 +1503,6 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     if (!ruta) { instalarVRM(obj, def, true); return; }
     colaModelosAgentes.push({ obj, def, ruta });
   }
-  function individualizarModeloAgente(modelo, id) {
-    const aleatorio = semilla('apariencia-agente-' + id);
-    const pelos = ['#32251f', '#59402e', '#79604c', '#9b8067', '#403844', '#80624f'];
-    const pieles = ['#fff0df', '#f1d1b4', '#e2ba9b', '#d19c7d', '#b98567', '#a16e55'];
-    const ropas = ['#f0e9de', '#394d68', '#713c52', '#4b625b', '#8b744b', '#594d6e'];
-    const calzados = ['#29313a', '#4d3e35', '#3b4658', '#50474a'];
-    const tonoPelo = pelos[Math.floor(aleatorio() * pelos.length)];
-    const tonoPiel = pieles[Math.floor(aleatorio() * pieles.length)];
-    const tonoRopa = ropas[Math.floor(aleatorio() * ropas.length)];
-    const tonoCalzado = calzados[Math.floor(aleatorio() * calzados.length)];
-    const materiales = new Map();
-    const materialPersonalizado = original => {
-      let personalizado = materiales.get(original);
-      if (personalizado) return personalizado;
-      personalizado = original.clone();
-      const nombre = String(original.name || '').toLowerCase();
-      if (/hair|adrienne|journalist/.test(nombre)) personalizado.color?.set(tonoPelo);
-      else if (/makeskin|high-poly/.test(nombre)) personalizado.color?.set(tonoPiel);
-      else if (/shoe/.test(nombre)) personalizado.color?.set(tonoCalzado);
-      else if (/suit/.test(nombre)) personalizado.color?.set(tonoRopa);
-      materiales.set(original, personalizado);
-      return personalizado;
-    };
-    modelo.traverse(malla => {
-      if (!malla.isMesh || !malla.material) return;
-      malla.material = Array.isArray(malla.material)
-        ? malla.material.map(materialPersonalizado)
-        : materialPersonalizado(malla.material);
-    });
-  }
   function procesarColaModelosAgentes() {
     while (cargasModelosAgentes < maxCargasModelosAgentes && colaModelosAgentes.length) {
       const { obj, def, ruta } = colaModelosAgentes.shift();
@@ -1557,7 +1527,6 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
           modelo.rotation.y = ruta.includes('/pbr/') ? 0 : Math.PI;
           const baseY = -caja.min.y * escala;
           modelo.position.y = baseY;
-          individualizarModeloAgente(modelo, obj.datos.id);
           obj.rig = new Map();
           obj.rigEuler = new THREE.Euler();
           obj.gazeDelta = new THREE.Quaternion();
