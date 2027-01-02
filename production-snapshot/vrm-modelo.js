@@ -178,7 +178,7 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
       && /Tops|Accessory|Bottoms/.test(o.material.name || '')) { o.visible = false; return; }
     o.frustumCulled = false; // la pose se sale de la esfera en T
     o.castShadow = sombras;
-    o.receiveShadow = false;
+    o.receiveShadow = !!sombras && !!modeloAvatar;
     const original = o.material;
     const nombreMat = String(original.name || '').toLowerCase();
     // Los modelos personales comparten estos materiales de ojo; se normalizan
@@ -190,25 +190,27 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
     // recalcular normales y pasar a toon cel + rim = personaje iluminado.
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
     const esCalca = /FaceBrow|FaceMouth|Eye|FaceEyelash|FaceEyeline/.test(original.name || '');
-    let mat = materialToon({
-      map: original.map || null,
-      // Pixal3D trae el color por vértice, sin textura: sin esto, blanco.
-      // COLOR_0 del GLB conserva el naranja original de los ojos y el tono
-      // oscuro de las cejas. En estas primitivas faciales se desactiva
-      // para que el color de identidad de Trunks sea el que se vea.
-      vertexColors: !!o.geometry.attributes.color && !recolorearTrunks,
-      // Trunks combina COLOR_0 con baseColorFactor. Poner blanco aquí
-      // eliminaba el color de todos sus materiales y dejaba el avatar blanco.
-      color: (def.nombre === 'Trunks' || modeloAvatar)
-        ? (original.color ? original.color.clone() : new THREE.Color('#ffffff'))
-        : o.geometry.attributes.color ? new THREE.Color('#ffffff')
-          : original.color ? original.color.clone() : new THREE.Color('#ffffff'),
-      emissive: original.emissive ? original.emissive.clone() : undefined,
-      emissiveMap: original.emissiveMap || null,
-      emissiveIntensity: original.emissiveIntensity ?? 1,
-      transparent: original.transparent, alphaTest: original.alphaTest || 0,
-      side: original.side,
-    }, esCalca ? 0 : 0.16);
+    let mat;
+    if (modeloAvatar) {
+      // Los modelos aportados ya tienen materiales PBR, normales y color por
+      // vértice. Clonarlos conserva esos acabados y evita alterar el glTF base.
+      mat = original.clone();
+    } else {
+      mat = materialToon({
+        map: original.map || null,
+        // Pixal3D trae el color por vértice, sin textura: sin esto, blanco.
+        vertexColors: !!o.geometry.attributes.color && !recolorearTrunks,
+        color: def.nombre === 'Trunks'
+          ? (original.color ? original.color.clone() : new THREE.Color('#ffffff'))
+          : o.geometry.attributes.color ? new THREE.Color('#ffffff')
+            : original.color ? original.color.clone() : new THREE.Color('#ffffff'),
+        emissive: original.emissive ? original.emissive.clone() : undefined,
+        emissiveMap: original.emissiveMap || null,
+        emissiveIntensity: original.emissiveIntensity ?? 1,
+        transparent: original.transparent, alphaTest: original.alphaTest || 0,
+        side: original.side,
+      }, esCalca ? 0 : 0.16);
+    }
     // El sombreado toon y la orientación de caras variaban entre las capas.
     // Un material básico a dos caras conserva el color de iris en ambos ojos.
     if (esOjoPersonal) {
@@ -231,6 +233,7 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
       if (nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb');
       if (nombreMat === 'pupila') mat.color.set('#1e40af');
       if (nombreMat === 'pelo') mat.color.set('#7869d6');
+      if (modeloAvatar && nombreMat === 'pelo') mat.vertexColors = false;
     }
     materialesClonados.push(mat);
     const destino = heroeV2 ? null : colorParaMaterial(original.name || '', def);
@@ -250,19 +253,21 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
       mat.map = null;
       mat.color.set(def.calzado || '#1f2937');
     }
-    // Ropa y cuerpo siempre opacos: transparent/alphaTest con skinning
-    // hacía ver la ropa translúcida y con z-fighting al caminar.
-    mat.transparent = false;
-    mat.opacity = 1;
-    mat.depthWrite = true;
-    mat.depthTest = true;
-    const esCalcaCara = /Eye|Face/.test(original.name || '');
-    mat.alphaTest = esCalcaCara ? 0.32 : 0;
-    if (!/Hair/.test(original.name || '') && !esOjoPersonal) mat.side = THREE.FrontSide;
-    mat.toneMapped = false; // colores anime vivos, como las pantallas
+    if (!modeloAvatar) {
+      // Los VRM recoloreados siempre son opacos; los GLB personales conservan
+      // sus propiedades de transparencia, doble cara y tono PBR originales.
+      mat.transparent = false;
+      mat.opacity = 1;
+      mat.depthWrite = true;
+      mat.depthTest = true;
+      const esCalcaCara = /Eye|Face/.test(original.name || '');
+      mat.alphaTest = esCalcaCara ? 0.32 : 0;
+      if (!/Hair/.test(original.name || '') && !esOjoPersonal) mat.side = THREE.FrontSide;
+      mat.toneMapped = false;
+    }
     o.material = mat;
     // Outline selectivo: silueta legible sin delinear calcas faciales.
-    if (!movil && !esCalca && (heroeV2 || /SKIN|CLOTH|HAIR/.test(original.name || ''))) {
+    if (!movil && !modeloAvatar && !esCalca && (heroeV2 || /SKIN|CLOTH|HAIR/.test(original.name || ''))) {
       const contorno = mallaOutline(o, 0.0018);
       o.parent.add(contorno);
       materialesClonados.push(contorno.material);
