@@ -363,7 +363,7 @@ function addTower(root, facade) {
   const towerMap = facade.map.clone(); towerMap.wrapS = towerMap.wrapT = THREE.RepeatWrapping;
   towerMap.repeat.set(14, 26); towerMap.needsUpdate = true; facade.map = towerMap;
   const tower = new THREE.Mesh(new THREE.BoxGeometry(56, 82, 42), facade);
-  tower.position.set(0, -41, 0); tower.castShadow = false; root.add(tower);
+  tower.position.set(0, -41.25, 0); tower.castShadow = false; root.add(tower);
   const trim = new THREE.MeshStandardMaterial({ color: '#c4c6c3', metalness: 0.55, roughness: 0.28 });
   for (let y = -80; y < -2; y += 3.2) {
     const floor = new THREE.Mesh(new THREE.BoxGeometry(56.7, 0.22, 42.6), trim);
@@ -372,7 +372,7 @@ function addTower(root, facade) {
   const corner = new THREE.MeshStandardMaterial({ color: '#d8d9d4', roughness: 0.3 });
   for (const x of [-27.9, 27.9]) for (const z of [-20.9, 20.9]) {
     const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.32, 81, 0.32), corner);
-    mullion.position.set(x, -40.5, z); root.add(mullion);
+    mullion.position.set(x, -40.8, z); root.add(mullion);
   }
 }
 
