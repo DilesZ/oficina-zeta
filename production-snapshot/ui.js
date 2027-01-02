@@ -17,6 +17,7 @@
 //   estado.json) el panel de salud degrada a lo derivable de los agentes.
 // - onTeletransporte(idSala): 'entrada' | 'open-space' | 'sala-proyectos'
 //   | 'reuniones' | 'cafe' | 'disenadores' | 'musical' | 'terraza'.
+// - onVista(id): vista guardada de Valencia ('arts' | 'turia' | 'centro').
 // - onPaseo(activo: boolean): se llama al activar/desactivar el paseo
 //   automático (también con false si el usuario se teletransporta a mano).
 //
@@ -540,7 +541,7 @@ function firmaSinVolatil(valor) {
     clave === 'antiguedadSeg' ? undefined : v);
 }
 
-export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {}) {
+export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPaseo } = {}) {
   if (!contenedor) throw new Error('montarUI: falta el contenedor');
   let datos = estado || {};
   let agentes = Array.isArray(datos.agentes) ? datos.agentes : [];
@@ -743,11 +744,17 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
       ? raizSalud.ultimasPiezas.filter(Boolean) : [];
     const ultimaPieza = (raizSalud && raizSalud.ultimaPieza) || ultimasPiezas[0] || null;
     const antiguedades = agentes.map((a) => antiguedadActual(a)).filter((s) => s != null);
+    const gojo = agentes.find((a) => a.id === 'orquestador') || null;
+    const libres = agentes.filter((a) => a.id !== 'orquestador' &&
+      a.estado === 'descanso' && !a.tareaAbierta);
+    const rondaTexto = gojo ? String(gojo.tarea || '') : '';
+    const ronda = rondaTexto.match(/^Ronda cada 5 min:\s*(\d+) bloqueadas,\s*(\d+) reasignadas,\s*(\d+) pendientes;\s*(\d+) agentes libres\./i);
     return {
       foto: !raizSalud && !conLatido,
       alertas, trabajando, sinLatido, descanso, vencidos,
       porProyecto, ultimaPieza, ultimasPiezas,
       latidoMasRecienteSeg: antiguedades.length ? Math.min(...antiguedades) : null,
+      gojo: gojo ? { agente: gojo, ronda, libres, texto: rondaTexto } : null,
     };
   }
 
@@ -787,7 +794,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
     const s = resumenSalud();
     const firma = firmaSinVolatil({
       salud: datos.salud || null,
-      agentes: agentes.map((a) => [a.id, a.nombre, a.salud, a.tareaAbierta, a.estado, a.proyecto]),
+      agentes: agentes.map((a) => [a.id, a.nombre, a.salud, a.tareaAbierta, a.estado, a.proyecto, a.tarea]),
     });
     if (firma === saludDetalleFirma) return;
     saludDetalleFirma = firma;
@@ -813,6 +820,56 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
       latidoValor.dataset.saludLatido = '1';
       filaSalud('Agentes', s.trabajando + ' trabajando · ' + s.sinLatido + ' sin latido · ' +
         s.descanso + ' en descanso · ' + s.vencidos + ' con ETA vencida');
+    }
+
+    if (s.gojo) {
+      const rondaGojo = el('section', 'oz-gojo');
+      rondaGojo.setAttribute('aria-label', 'Última revisión automática de Gojo');
+      const titulo = el('div', 'oz-gojo-cabecera');
+      titulo.append(el('strong', null, 'Gojo · revisión automática'));
+      if (s.gojo.agente.ultimaActividad) {
+        const edad = antiguedadActual(s.gojo.agente);
+        if (edad != null) {
+          const hace = el('span', 'oz-gojo-hace', 'hace ' + haceTexto(edad));
+          hace.dataset.gojoEdad = s.gojo.agente.id;
+          titulo.append(hace);
+        }
+      }
+      rondaGojo.append(titulo);
+      if (s.gojo.ronda) {
+        const [bloqueadas, reasignadas, pendientes, libresReportados] = s.gojo.ronda.slice(1).map(Number);
+        const cifras = el('div', 'oz-gojo-cifras');
+        [
+          [bloqueadas, 'bloqueadas'], [reasignadas, 'reasignadas'],
+          [pendientes, 'pendientes'], [libresReportados, 'libres'],
+        ].forEach(([n, etiqueta]) => {
+          const chip = el('span', 'oz-gojo-chip');
+          chip.append(el('b', null, String(n)), document.createTextNode(' ' + etiqueta));
+          cifras.append(chip);
+        });
+        rondaGojo.append(cifras);
+      } else {
+        rondaGojo.append(el('p', 'oz-gojo-sin-ronda', s.gojo.texto ||
+          'Aún no hay una revisión registrada. Gojo comprueba alertas y disponibilidad cada 5 minutos.'));
+      }
+      if (s.gojo.libres.length) {
+        const listaLibres = el('div', 'oz-gojo-libres');
+        listaLibres.append(el('span', 'oz-gojo-etiqueta', 'Disponibles'));
+        s.gojo.libres.slice(0, 6).forEach((agente) => {
+          const btn = el('button', 'oz-gojo-agente', agente.nombre || agente.id);
+          btn.type = 'button';
+          btn.title = (agente.rol || agente.id) + ' · abrir ficha';
+          btn.addEventListener('click', () => abrirFicha('agente', agente));
+          listaLibres.append(btn);
+        });
+        if (s.gojo.libres.length > 6) {
+          listaLibres.append(el('span', 'oz-gojo-mas', '+' + (s.gojo.libres.length - 6)));
+        }
+        rondaGojo.append(listaLibres);
+      } else {
+        rondaGojo.append(el('p', 'oz-gojo-sin-ronda', 'No hay agentes libres en este momento.'));
+      }
+      saludDetalle.append(rondaGojo);
     }
 
     const pieza = s.ultimaPieza;
@@ -915,6 +972,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
     ['L', 'Mostrar u ocultar la lista de agentes'],
     ['/', 'Buscar un agente por nombre, rol, proyecto o tarea'],
     ['I', 'Desplegar o plegar este panel (salud y tokens)'],
+    ['Terraza', 'Vistas guardadas: Ciutat de les Arts, Turia y centro histórico'],
     ['H', 'Estos controles'],
     ['Móvil', 'Joystick para moverse y arrastrar para mirar'],
     ['Esc', 'Cerrar la ficha o el panel abierto'],
@@ -991,6 +1049,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
       else b.removeAttribute('aria-current');
     });
     creditosVistas.hidden = sala.id !== 'terraza';
+    vistasTerraza.hidden = sala.id !== 'terraza';
     if (paseoActivo) fijarPaseo(false, true);
     if (typeof onTeletransporte === 'function') onTeletransporte(sala.id);
   }
@@ -1016,7 +1075,28 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
   creditosVistas.rel = 'noopener noreferrer';
   creditosVistas.hidden = true;
   creditosVistas.setAttribute('aria-label', 'Fuentes y licencias OpenStreetMap y PNOA-IGN de la ciudad 3D de Valencia');
-  raiz.append(navSalas, creditosVistas);
+  const vistasTerraza = el('nav', 'oz-terrace-views');
+  vistasTerraza.setAttribute('aria-label', 'Vistas guardadas de Valencia');
+  vistasTerraza.hidden = true;
+  [
+    ['arts', 'Ciutat de les Arts'],
+    ['turia', 'Jardín del Turia'],
+    ['centro', 'Centro histórico'],
+  ].forEach(([id, nombre]) => {
+    const btn = el('button', 'oz-terrace-view', nombre);
+    btn.type = 'button';
+    btn.dataset.vista = id;
+    btn.setAttribute('aria-label', 'Mirar ' + nombre);
+    btn.addEventListener('click', () => {
+      vistasTerraza.querySelectorAll('.oz-terrace-view').forEach((x) => {
+        x.classList.toggle('is-active', x === btn);
+        x.setAttribute('aria-pressed', String(x === btn));
+      });
+      if (typeof onVista === 'function') onVista(id);
+    });
+    vistasTerraza.append(btn);
+  });
+  raiz.append(navSalas, vistasTerraza, creditosVistas);
 
   /* ----- Panel de agentes ----- */
   const panelAgentes = el('aside', 'oz-panel oz-agents');
@@ -1589,6 +1669,12 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
       const ms = Number(nodo.dataset.piezaTs);
       const texto = ' ' + formatearFecha(new Date(ms).toISOString()) +
         ' (' + haceTexto((Date.now() - ms) / 1000) + ')';
+      if (nodo.textContent !== texto) nodo.textContent = texto;
+    });
+    saludDetalle.querySelectorAll('[data-gojo-edad]').forEach((nodo) => {
+      const agente = agentes.find((a) => a.id === nodo.dataset.gojoEdad);
+      const seg = agente ? antiguedadActual(agente) : null;
+      const texto = seg == null ? '' : 'hace ' + haceTexto(seg);
       if (nodo.textContent !== texto) nodo.textContent = texto;
     });
   }, 1000);

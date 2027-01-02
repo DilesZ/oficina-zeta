@@ -55,6 +55,7 @@ ui = montarUI({
   contenedor: document.getElementById('ui'),
   estado,
   onTeletransporte: sala => oficina.teletransportar(sala),
+  onVista: vista => oficina.mirarVista(vista),
   onPaseo: activo => oficina.setPaseoAuto(activo),
 });
 montarSocial({ contenedor: document.getElementById('ui'), oficina });

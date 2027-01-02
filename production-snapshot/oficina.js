@@ -1923,6 +1923,34 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       dePitch: jugador.pitch, aPitch: sala.pitch,
     };
   }
+  function mirarVista(id) {
+    if (destruido) return;
+    const destino = jugador.pos.z < -15.55 ? jugador.pos.clone()
+      : transicion?.aPos?.z < -15.55 ? transicion.aPos.clone()
+      : new THREE.Vector3(SALAS.terraza.pos[0], 1.6, SALAS.terraza.pos[1]);
+    const lat0 = 39.4465, lon0 = -0.3500;
+    const latLon = {
+      arts: [39.45515, -0.3522],
+      // Punto panorámico sobre el corredor del antiguo cauce, alineado con
+      // el rótulo 3D del Jardín del Turia en la ciudad exterior.
+      turia: [39.46126, -0.34710],
+      centro: [39.47842, -0.37644],
+    }[id];
+    if (!latLon) return;
+    const escalaLon = 111320 * Math.cos(lat0 * Math.PI / 180);
+    const x = -18.05 + (latLon[1] - lon0) * escalaLon;
+    const z = -22.15 + (lat0 - latLon[0]) * 111132;
+    const dx = x - destino.x, dz = z - destino.z;
+    const yaw = Math.atan2(-dx, -dz);
+    cancelarPaseo();
+    camDistObjetivo = 0.18;
+    transicion = {
+      t: 0, dur: 0.85,
+      dePos: jugador.pos.clone(), aPos: destino,
+      deYaw: jugador.yaw, aYaw: jugador.yaw + anguloCorto(jugador.yaw, yaw),
+      dePitch: jugador.pitch, aPitch: id === 'centro' ? 0.025 : 0.045,
+    };
+  }
   function setPaseoAuto(activo) {
     if (destruido) return;
     paseoAuto = !!activo; transicion = null; esperaPaseo = 0;
@@ -2241,7 +2269,11 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         ? Math.sin(cicloPaso) * 0.012
         : Math.sin(t * 1.35 + ag.fase) * (tecleando ? 0.006 : 0.01);
       if (ag.modeloAcciones?.size) {
-        const nombreClip = celebrando ? 'celebrate' : caminando ? 'walk' : tecleando ? 'work' : 'idle';
+        // El clip Work contiene la postura sentada con flexión de cadera y
+        // rodilla. Mantén ese clip también durante la transición de sentarse
+        // y levantarse para no hundir un cuerpo en Idle, que es de pie.
+        const sentadoOTransicion = tecleando || ag.estadoAnim === 'levantarse' || ag.estadoAnim === 'sentarse';
+        const nombreClip = celebrando ? 'celebrate' : caminando ? 'walk' : sentadoOTransicion ? 'work' : 'idle';
         seleccionarClipModelo(ag, nombreClip, dt);
         ag.modeloMixer.update(dt);
       } else {
@@ -2618,5 +2650,5 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     pixelRatio: ratioActual, fpsAprox, nivelLOD, webgpuDisponible, renderer: 'webgl-aces-srgb',
     avatarPropio: avatarPropio.grupo.visible, nombrePropio, vrm: estadoVRM(),
   });
-  return { teletransportar, setPaseoAuto, actualizarEstado, actualizarPersonas, setNombrePropio, dispose, info, saltar, alternarProyector };
+  return { teletransportar, mirarVista, setPaseoAuto, actualizarEstado, actualizarPersonas, setNombrePropio, dispose, info, saltar, alternarProyector };
 }
