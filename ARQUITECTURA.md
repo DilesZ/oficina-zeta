@@ -183,9 +183,12 @@ Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> 
 - La oficina exterior se genera como escena Three.js con huellas reales de
   edificios, calles, agua y zonas verdes de Valencia, consultadas a Overpass
   y reducidas a un JSON local de 2,8 MB (`production-snapshot/valencia/ciudad-3d.json`).
+- El suelo incorpora una ortofoto PNOA-MA como textura del terreno horizontal;
+  los edificios, hitos y vías conservan geometría tridimensional encima.
 - El cauce verde del Turia, la Ciutat de les Arts i les Ciències, el puente
   Assut de l'Or y el centro histórico usan geometría 3D. La terraza queda a
   escala de una planta alta; los vehículos circulan por vías principales.
 - El mapa se carga en paralelo al resto de la oficina. `scripts/build_valencia_city.py`
   reduce una exportación Overpass `out tags geom` para regenerar el asset.
-- Atribución en la propia terraza: © OpenStreetMap contributors, ODbL.
+- Atribución en la propia terraza: © OpenStreetMap contributors, ODbL, y
+  © IGN/CNIG PNOA-MA, CC BY 4.0.

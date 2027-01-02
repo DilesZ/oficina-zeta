@@ -3,6 +3,7 @@ import * as THREE from './lib/three.module.min.js';
 const LAT0 = 39.4465, LON0 = -0.3500;
 const GROUND = -82;
 const CITY_OFFSET = new THREE.Vector3(-18.05, 0, -22.15);
+const ORTHO = { west: -0.3845, south: 39.427, east: -0.3155, north: 39.4805 };
 const PALETTE = ['#d4cbbd', '#d2d0c8', '#c4c0b7', '#dfd7c6', '#b9c3c4', '#d8d1c5', '#b9b8b2'];
 
 const rng = seed => () => {
@@ -411,11 +412,14 @@ function addTraffic(root, data) {
 }
 
 export async function crearExteriorValencia(scene, { renderer, isDestroyed = () => false } = {}) {
+  const orthoPromise = new THREE.TextureLoader().loadAsync('./valencia/pnoa-valencia.jpg')
+    .catch(error => { console.warn('[PNOA] no se pudo cargar la textura del terreno:', error); return null; });
   const response = await fetch('./valencia/ciudad-3d.json', { cache: 'force-cache' });
   if (!response.ok) throw new Error(`mapa 3D Valencia: HTTP ${response.status}`);
   const data = await response.json();
-  if (isDestroyed()) return null;
+  if (isDestroyed()) { orthoPromise.then(map => map?.dispose()); return null; }
 
+  let disposed = false;
   const root = new THREE.Group(); root.position.copy(CITY_OFFSET); root.name = 'Exterior 3D · Valencia';
   const skyTexture = textureSky();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(4850, 48, 28), new THREE.MeshBasicMaterial({
@@ -430,7 +434,7 @@ export async function crearExteriorValencia(scene, { renderer, isDestroyed = () 
     } catch { /* el exterior queda iluminado por las luces aunque falle el reflejo */ }
   }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: '#b7b0a2', roughness: 0.98 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND; root.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND - 0.22; root.add(ground);
 
   const plasterMap = textureFacade(false), glassMap = textureFacade(true);
   const roofMap = (() => {
@@ -461,9 +465,23 @@ export async function crearExteriorValencia(scene, { renderer, isDestroyed = () 
   const updateTraffic = addTraffic(root, data);
   scene.add(root);
 
+  orthoPromise.then(map => {
+    if (!map) return;
+    if (disposed || isDestroyed()) { map.dispose(); return; }
+    map.colorSpace = THREE.SRGBColorSpace;
+    if (renderer) map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const metresPerLon = 111320 * Math.cos(LAT0 * Math.PI / 180), metresPerLat = 111132;
+    const x0 = (ORTHO.west - LON0) * metresPerLon, x1 = (ORTHO.east - LON0) * metresPerLon;
+    const z0 = (LAT0 - ORTHO.north) * metresPerLat, z1 = (LAT0 - ORTHO.south) * metresPerLat;
+    const terrain = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0),
+      new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, toneMapped: false }));
+    terrain.name = 'Ortofoto PNOA · terreno 3D'; terrain.rotation.x = -Math.PI / 2;
+    terrain.position.set((x0 + x1) / 2, GROUND + 0.015, (z0 + z1) / 2); terrain.renderOrder = 0;
+    root.add(terrain);
+  });
+
   const sun = new THREE.DirectionalLight('#fff0d4', 0.72); sun.position.set(-900, 1100, -1400); scene.add(sun);
   const fill = new THREE.HemisphereLight('#d9edff', '#7c796d', 0.22); scene.add(fill);
-  let disposed = false;
   return {
     update: updateTraffic,
     dispose() {
