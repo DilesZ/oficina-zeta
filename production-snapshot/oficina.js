@@ -1855,9 +1855,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     grupo.position.set(jugador.pos.x, 0, jugador.pos.z);
     grupo.rotation.y = jugador.yaw;
     scene.add(grupo);
-    return { grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, anillo, nombre, nombreInfo, yaw: jugador.yaw, fase: 0, amplitud: 0, proc, vrm: null, cancelado: false };
+    return { grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, anillo, nombre, nombreInfo, yaw: jugador.yaw, fase: 0, amplitud: 0, proc, vrm: null, cancelado: false, sentado: false, saludandoHasta: 0 };
   })();
-  instalarVRM(avatarPropio, ANIME_PROPIO);
+  instalarVRM(avatarPropio, ANIME_PROPIO, true);
 
   function setNombrePropio(nombre, estado) {
     const limpio = String(nombre || '').trim();
@@ -2016,7 +2016,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   const alPulsarTecla = e => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
     if (e.code.startsWith('Arrow')) e.preventDefault();
-    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) saltar(); }
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { avatarPropio.sentado = false; saltar(); } }
+    if (e.code === 'KeyE' && !e.repeat) { avatarPropio.sentado = false; avatarPropio.saludandoHasta = performance.now() + 2200; }
+    if (e.code === 'KeyC' && !e.repeat) avatarPropio.sentado = !avatarPropio.sentado;
     if (e.code === 'KeyR' && !e.repeat) alternarProyector(salaActual());
     teclas.add(e.code);
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { cancelarPaseo(); transicion = null; }
@@ -2422,6 +2424,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   function actualizarAvatarYCamara(dt, t, desplazamiento) {
     const av = avatarPropio;
     const velocidad = dt > 0 ? Math.hypot(desplazamiento.x, desplazamiento.z) / dt : 0;
+    if (velocidad > 0.18) av.sentado = false;
     let yawMeta = av.yaw;
     if (velocidad > 0.35) yawMeta = Math.atan2(-desplazamiento.x, -desplazamiento.z);
     else if (transicion || paseoAuto) yawMeta = jugador.yaw;
@@ -2447,6 +2450,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     if (av.vrm) av.vrm.animar({
       dePie: 1, caminando: av.amplitud, paso: Math.sin(av.fase),
       pasoAngulo: av.fase, velocidad,
+      saltando: !jugador.enSuelo, sentado: av.sentado,
+      saludando: performance.now() < av.saludandoHasta && velocidad < 0.35,
       cabezaX: av.cabeza.rotation.x, t, fase: 0,
     }, dt);
     const pulso = 1 + Math.sin(t * 2.4) * 0.04;

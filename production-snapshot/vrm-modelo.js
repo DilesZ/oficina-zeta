@@ -4,7 +4,8 @@
 // texturas <=512). No hay modelos de Goku/Naruto/Luffy con licencia limpia
 // para web pública (IP de Toei/Shueisha): la identidad de cada agente se
 // da recoloreando pelo/ropa/calzado/ojos con los colores de anime.js sobre
-// tres bases CC0 (chico, chica y Fumiriya con camisa y corbata).
+// tres bases CC0 (chico, chica y Fumiriya con camisa y corbata). El Trunks
+// propio usa el GLB animado aportado por el usuario.
 //
 // API:
 //   crearVRM(def, {sombras}) -> Promise<{grupo, animar(pose, dt), dispose}>
@@ -22,12 +23,14 @@ const MODELOS = {
   chico: { url: new URL('modelos/chico.glb', import.meta.url).href, altura: 1.807 },     // HairSample_Male CC0
   chica: { url: new URL('modelos/chica.glb', import.meta.url).href, altura: 1.668 },     // HairSample_Female CC0
   fumiriya: { url: new URL('modelos/fumiriya.glb', import.meta.url).href, altura: 1.909 }, // Sakurada Fumiriya CC0
+  'trunks-nova.glb': { url: new URL('modelos/trunks-nova.glb', import.meta.url).href, altura: 1.8466 },
 };
 // Camisa+corbata+chaleco y pelo más largo: variedad frente a la sudadera.
 const CON_FUMIRIYA = new Set(['L', 'Levi', 'Sanji', 'Sasuke', 'Kenshin', 'Gojo', 'Vash']);
 // Héroes Blender v2 propios (proporciones adultas, sin paneles): sustituyen
 // a la base VRM+identidad en estos agentes.
 const HEROES_V2 = {
+  Trunks: 'trunks-nova.glb',
   Goku: 'heroe-goku-r4-lod.glb', Naruto: 'heroe-naruto-r4-lod.glb',
   Luffy: 'heroe-luffy-r4-lod.glb', Kenshin: 'heroe-kenshin-r4-lod.glb',
   Vash: 'heroe-vash-r4-lod.glb', Yusuke: 'heroe-yusuke-r4-lod.glb',
@@ -46,7 +49,7 @@ function cargarModelo(nombre) {
       : new URL('modelos/' + nombre, import.meta.url).href;
     promesas.set(nombre, cargador.loadAsync(url).then(gltf => {
       modelosCargados++;
-      return gltf.scene;
+      return gltf;
     }));
   }
   return promesas.get(nombre);
@@ -137,8 +140,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   const heroeV2 = HEROES_V2[def.nombre] || null;
   const nombreModelo = heroeV2 || modeloParaDef(def);
-  const escena = await cargarModelo(nombreModelo);
-  const raiz = SkeletonUtils.clone(escena);
+  const gltf = await cargarModelo(nombreModelo);
+  const raiz = SkeletonUtils.clone(gltf.scene);
 
   // Escala a la altura del personaje; complexión ajusta el ancho.
   const alturaObjetivo = def.altura ? def.altura
@@ -183,6 +186,9 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
       vertexColors: !!o.geometry.attributes.color,
       color: o.geometry.attributes.color ? new THREE.Color('#ffffff')
         : original.color ? original.color.clone() : new THREE.Color('#ffffff'),
+      emissive: original.emissive ? original.emissive.clone() : undefined,
+      emissiveMap: original.emissiveMap || null,
+      emissiveIntensity: original.emissiveIntensity ?? 1,
       transparent: original.transparent, alphaTest: original.alphaTest || 0,
       side: original.side,
     }, esCalca ? 0 : 0.16);
@@ -241,6 +247,33 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   const reposo = {};
   for (const [k, b] of Object.entries(H)) if (b) reposo[k] = b.quaternion.clone();
   const hipsReposo = H.hips.position.clone();
+  const clipsTrunks = def.nombre === 'Trunks' && gltf.animations?.length
+    ? new Map(gltf.animations.map(clip => [clip.name.toLowerCase(), clip])) : null;
+  const mixerTrunks = clipsTrunks ? new THREE.AnimationMixer(raiz) : null;
+  const accionesTrunks = new Map();
+  if (mixerTrunks) for (const [nombre, clip] of clipsTrunks) accionesTrunks.set(nombre, mixerTrunks.clipAction(clip));
+  const carasTrunks = [];
+  if (mixerTrunks) raiz.traverse(o => { if (o.isMesh && o.morphTargetDictionary) carasTrunks.push(o); });
+  let clipTrunksActual = null;
+  let relojTrunks = 0, parpadeoTrunks = 3, sonrisaTrunks = 0;
+  function expresionTrunks(nombre, valor) {
+    for (const malla of carasTrunks) {
+      const indice = malla.morphTargetDictionary[nombre];
+      if (indice !== undefined) malla.morphTargetInfluences[indice] = valor;
+    }
+  }
+  function seleccionarClipTrunks(nombre) {
+    const siguiente = accionesTrunks.get(nombre.toLowerCase());
+    if (!siguiente || siguiente === clipTrunksActual) return;
+    const anterior = clipTrunksActual;
+    const unaVez = nombre === 'Jump' || nombre === 'Wave';
+    siguiente.reset();
+    siguiente.setLoop(unaVez ? THREE.LoopOnce : THREE.LoopRepeat, unaVez ? 1 : Infinity);
+    siguiente.clampWhenFinished = unaVez;
+    siguiente.fadeIn(nombre === 'Jump' ? 0.1 : 0.2).play();
+    if (anterior) anterior.crossFadeTo(siguiente, 0.2, true);
+    clipTrunksActual = siguiente;
+  }
   // Capa de identidad propia (pelo 3D, ropa y accesorios genéricos que
   // evocan al personaje sin copiar diseños protegidos).
   const identidad = (heroeV2 || def.sinIdentidad) ? { mallas: 0, dispose() {} } : vestirIdentidad(def, {
@@ -294,6 +327,22 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   //        la rodilla), velocidad m/s (amplitud de zancada), celebrando,
   //        senalando, hablando, cabezaX/Y/Z (signo procedural), t, fase, salto}
   function animar(pose, dt = 0.016) {
+    if (mixerTrunks) {
+      const nombre = pose.saltando ? 'Jump'
+        : pose.saludando ? 'Wave'
+        : pose.sentado ? 'Sit'
+        : pose.caminando > 0.08 ? (pose.velocidad > 4 ? 'Run' : 'Walk')
+        : 'Idle';
+      seleccionarClipTrunks(nombre);
+      mixerTrunks.update(dt);
+      relojTrunks += dt;
+      const tParpadeo = relojTrunks - parpadeoTrunks;
+      expresionTrunks('Parpadeo', tParpadeo > 0 && tParpadeo < 0.16 ? Math.sin(Math.PI * tParpadeo / 0.16) : 0);
+      if (tParpadeo >= 0.16) parpadeoTrunks = relojTrunks + 2 + Math.random() * 3;
+      sonrisaTrunks = THREE.MathUtils.damp(sonrisaTrunks, pose.saludando ? 1 : 0, 8, dt);
+      expresionTrunks('Sonrisa', sonrisaTrunks);
+      return;
+    }
     const { dePie = 1, tecleando = false, caminando = 0, paso = 0,
       pasoAngulo = null, velocidad = null,
       celebrando = false, senalando = false, hablando = false,
@@ -401,6 +450,7 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
 
   function dispose() {
     personajes--;
+    if (mixerTrunks) { mixerTrunks.stopAllAction(); mixerTrunks.uncacheRoot(raiz); }
     identidad.dispose();
     for (const m of materialesClonados) m.dispose(); // geometría/texturas compartidas: no tocar
   }
