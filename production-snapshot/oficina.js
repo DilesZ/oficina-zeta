@@ -1374,6 +1374,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
 
   // El procedural solo se muestra si falla el modelo real. Así no se ve un
   // personaje de una forma mientras carga y luego otro al sustituirlo.
+  let destruido = false;
   function instalarVRM(obj, def, ocultarMientrasCarga = false) {
     if (ocultarMientrasCarga) {
       obj.proc.visible = false;
@@ -1710,7 +1711,6 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   let transicion = null; // {t, dur, dePos, aPos, deYaw, aYaw, dePitch, aPitch}
   const teclas = new Set();
   const joystickVec = { x: 0, y: 0, activo: false };
-  let destruido = false;
 
   // ----- avatar propio (tercera persona, estilo MMO) -----
   // Brazos y piernas con pivote para balancearlos al andar; torso+cabeza
