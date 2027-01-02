@@ -68,6 +68,25 @@ def skin_and_eyes(image: Image.Image, skin: tuple[int, int, int], eyes: tuple[in
     return result
 
 
+def recolor_mech_clothes(image: Image.Image, outfit: tuple[int, int, int], accent: tuple[int, int, int], metal: tuple[int, int, int]) -> Image.Image:
+    """Give the fitted b-MAG outfit a coordinated, jewel-tone fashion palette."""
+    source = image.convert("RGB")
+    outfit_shadow = tuple(round(v * 0.82) for v in outfit)
+    trim = tuple(round(outfit[i] * 0.60 + accent[i] * 0.40) for i in range(3))
+    palette = {
+        (243, 243, 243): outfit,
+        (54, 52, 48): (28, 27, 34),
+        (244, 130, 109): metal,
+        (54, 112, 109): trim,
+        (31, 102, 102): outfit_shadow,
+        (66, 150, 132): accent,
+        (146, 146, 146): (92, 88, 91),
+    }
+    result = Image.new("RGB", source.size)
+    result.putdata([palette.get(pixel, pixel) for pixel in source.getdata()])
+    return result
+
+
 def main() -> None:
     profiles = json.loads(PROFILE_FILE.read_text(encoding="utf-8"))
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -84,8 +103,20 @@ def main() -> None:
         hair_map = recolor(Image.open(TEXTURE_DIR / "HAIR DIFFUSE.png"), HAIR_SOURCE, hair)
         eye_map = skin_and_eyes(Image.open(TEXTURE_DIR / eye_file), skin, eyes)
         mouth_map = recolor(Image.open(TEXTURE_DIR / mouth_file), SKIN_SOURCE, skin)
+        mech_clothes = recolor_mech_clothes(
+            Image.open(TEXTURE_DIR / "MECH DIFFUSE.png"),
+            hex_rgb(profile["ropa"]),
+            eyes,
+            hex_rgb(profile["metal"]),
+        )
 
-        for name, image in (("body", body), ("hair", hair_map), ("eyes", eye_map), ("mouth", mouth_map)):
+        for name, image in (
+            ("body", body),
+            ("hair", hair_map),
+            ("eyes", eye_map),
+            ("mouth", mouth_map),
+            ("mech-clothes", mech_clothes),
+        ):
             path = agent_dir / (name + ".png")
             image.save(path, format="PNG", optimize=True)
         print("ZETA_TEXTURES", profile["id"], eye_file, mouth_file)

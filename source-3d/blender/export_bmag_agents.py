@@ -35,6 +35,12 @@ HAIR_OBJECTS = {
     "Collection 9": "hair.001",
 }
 
+OUTFIT_OBJECTS = {
+    "city": {"the kid.007", "the kid.018", "Torus.001", "the kid.008", "the kid.013"},
+    "mech": {"the kid.004", "the kid.006", "the kid.003", "the kid.001", "the kid.011", "the kid.005"},
+    "school": {"the kid.010", "the kid.019", "the kid.020", "the kid.009"},
+}
+
 
 def image_for(material_name: str, agent_id: str) -> Path | None:
     per_agent = {
@@ -45,6 +51,10 @@ def image_for(material_name: str, agent_id: str) -> Path | None:
     }
     if material_name == "CITY CLOTHES":
         return ASSET_DIR / "TEXTURES" / "DIFFUSE" / "CITY DIFFUSE.png"
+    if material_name == "MECH CLOTHES":
+        return TEXTURE_ROOT / agent_id / "mech-clothes.png"
+    if material_name == "SCHOOL CLOTHES":
+        return ASSET_DIR / "TEXTURES" / "DIFFUSE" / "SCHOOL DIFFUSE.png"
     filename = per_agent.get(material_name)
     return TEXTURE_ROOT / agent_id / filename if filename else None
 
@@ -111,9 +121,9 @@ def setup_preview(samples: int) -> None:
     camera = bpy.data.objects.new("Zeta · retrato anime", camera_data)
     scene.collection.objects.link(camera)
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = 1.16
-    camera.location = (0, -3.4, 1.55)
-    look_at(camera, (0, 0, 1.53))
+    camera.data.ortho_scale = 2.05
+    camera.location = (0, -3.4, 1.02)
+    look_at(camera, (0, 0, .98))
     scene.camera = camera
     for name, location, energy, size in (
         ("Zeta · key", (-3, -3, 3.2), 500, 3),
@@ -130,15 +140,12 @@ def setup_preview(samples: int) -> None:
         look_at(light, (0, 0, 1.15))
 
 
-def set_agent_scene(profile: dict, render: bool) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+def set_agent_scene(profile: dict, render: bool, outfit: str) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
     bpy.ops.wm.open_mainfile(filepath=str(SOURCE_BLEND))
     rig = bpy.data.objects["metarig"]
     hair_collection = HAIR_COLLECTIONS[HAIR_STYLE.get(profile.get("pelo"), "original")]
     hair_object = bpy.data.objects[HAIR_OBJECTS[hair_collection]]
-    selected_names = {
-        "metarig", "the kid.000", "the kid.007", "the kid.018", "Torus.001", "the kid.008", "the kid.013",
-        HAIR_OBJECTS[hair_collection],
-    }
+    selected_names = {"metarig", "the kid.000", *OUTFIT_OBJECTS[outfit], HAIR_OBJECTS[hair_collection]}
     selected = [obj for obj in bpy.data.objects if obj.name in selected_names]
     if len(selected) != len(selected_names):
         raise RuntimeError("Faltan objetos b-MAG seleccionados para " + profile["id"])
@@ -165,12 +172,13 @@ def set_agent_scene(profile: dict, render: bool) -> tuple[bpy.types.Object, list
     return rig, selected
 
 
-def export_profile(profile: dict, render: bool, draco_level: int) -> None:
-    rig, selected = set_agent_scene(profile, render)
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+def export_profile(profile: dict, render: bool, draco_level: int, outfit: str, model_dir: Path) -> None:
+    rig, selected = set_agent_scene(profile, render, outfit)
+    model_dir.mkdir(parents=True, exist_ok=True)
+    preview_dir = model_dir / "previews"
+    preview_dir.mkdir(parents=True, exist_ok=True)
     if render:
-        preview = PREVIEW_DIR / (profile["id"] + ".png")
+        preview = preview_dir / (profile["id"] + ".png")
         bpy.context.scene.render.filepath = str(preview)
         bpy.ops.render.render(write_still=True)
     bpy.context.scene.frame_set(0)
@@ -178,7 +186,7 @@ def export_profile(profile: dict, render: bool, draco_level: int) -> None:
     for obj in selected:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = rig
-    output = MODEL_DIR / (profile["id"] + ".glb")
+    output = model_dir / (profile["id"] + ".glb")
     bpy.ops.export_scene.gltf(
         filepath=str(output), export_format="GLB", use_selection=True,
         export_animations=False, export_nla_strips=False, export_skins=True,
@@ -189,13 +197,15 @@ def export_profile(profile: dict, render: bool, draco_level: int) -> None:
         export_draco_mesh_compression_level=draco_level,
         export_lights=False, export_extras=True,
     )
-    print("ZETA_BMAG_MODEL", profile["id"], HAIR_STYLE.get(profile.get("pelo"), "original"), output.stat().st_size)
+    print("ZETA_BMAG_MODEL", profile["id"], outfit, HAIR_STYLE.get(profile.get("pelo"), "original"), output.stat().st_size)
 
 
 def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", help="export just one stable agent id")
+    parser.add_argument("--outfit", choices=tuple(OUTFIT_OBJECTS), default="city")
+    parser.add_argument("--output-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--no-render", action="store_true", help="skip preview PNG rendering")
     parser.add_argument("--draco-level", type=int, default=5)
     args = parser.parse_args(argv)
@@ -205,7 +215,13 @@ def main() -> None:
     if not profiles:
         raise SystemExit("No se encontró el perfil solicitado")
     for profile in profiles:
-        export_profile(profile, render=not args.no_render, draco_level=max(0, min(10, args.draco_level)))
+        export_profile(
+            profile,
+            render=not args.no_render,
+            draco_level=max(0, min(10, args.draco_level)),
+            outfit=args.outfit,
+            model_dir=args.output_dir,
+        )
 
 
 if __name__ == "__main__":
