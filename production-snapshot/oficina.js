@@ -13,6 +13,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { GLTFLoader } from './lib/three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './lib/three/addons/loaders/DRACOLoader.js';
+import { clone as clonarEsqueleto } from './lib/SkeletonUtils.js';
 import { modeloAgente } from './agent-models.js';
 import { cuentaAtras } from './cuenta-atras.js';
 import { normalizarTokens, fmtMillones, fmtFechaTokens } from './tokens.js';
@@ -1482,14 +1483,24 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   }
   const draco = new DRACOLoader(); draco.setDecoderPath('./lib/three/draco/');
   const gltfAgentes = new GLTFLoader(); gltfAgentes.setDRACOLoader(draco);
+  const gltfAgentesCache = new Map();
+  function cargarGltfAgente(ruta) {
+    let solicitud = gltfAgentesCache.get(ruta);
+    if (!solicitud) {
+      solicitud = new Promise((resolve, reject) => gltfAgentes.load(ruta, resolve, undefined, reject));
+      gltfAgentesCache.set(ruta, solicitud);
+      solicitud.catch(() => {
+        if (gltfAgentesCache.get(ruta) === solicitud) gltfAgentesCache.delete(ruta);
+      });
+    }
+    return solicitud;
+  }
   const colaModelosAgentes = [];
   let cargasModelosAgentes = 0;
   const maxCargasModelosAgentes = esTactil ? 2 : 4;
   function instalarModeloAgente(obj, def) {
     const ruta = modeloAgente(obj.datos.id);
     if (!ruta) { instalarVRM(obj, def, true); return; }
-    obj.proc.visible = false;
-    if (obj.insignia) obj.insignia.visible = false;
     colaModelosAgentes.push({ obj, def, ruta });
   }
   function procesarColaModelosAgentes() {
@@ -1501,18 +1512,17 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
         cargasModelosAgentes--;
         procesarColaModelosAgentes();
       };
-      gltfAgentes.load(ruta, gltf => {
+      cargarGltfAgente(ruta).then(gltf => {
         try {
           if (obj.cancelado || destruido) return;
-          const modelo = gltf.scene;
+          const modelo = clonarEsqueleto(gltf.scene);
           const caja = new THREE.Box3().setFromObject(modelo);
           const alto = Math.max(.001, caja.max.y - caja.min.y);
           const escala = 1.78 / alto;
           modelo.scale.setScalar(escala);
-          // Estos GLB b-MAG salen de Blender mirando a +Z. La oficina usa -Z
-          // como frente local (yaw=0 mira a la mesa), así que hay que girar el
-          // rig completo antes de reproducir sus clips.
-          modelo.rotation.y = Math.PI;
+          // Los GLB PBR siguen el frente estándar -Z de glTF. Los modelos
+          // b-MAG anteriores apuntaban a +Z y conservan el giro de compatibilidad.
+          modelo.rotation.y = ruta.includes('/pbr/') ? 0 : Math.PI;
           const baseY = -caja.min.y * escala;
           modelo.position.y = baseY;
           obj.rig = new Map();
@@ -1549,10 +1559,13 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
           obj.proc.visible = false;
           if (obj.vrm) { obj.vrm.dispose(); obj.vrm = null; }
           if (obj.insignia) obj.insignia.visible = false;
+        } catch (error) {
+          console.warn('No se pudo instalar el personaje ' + obj.datos.id, error);
+          if (!obj.cancelado && !destruido) instalarVRM(obj, def, true);
         } finally {
           completar();
         }
-      }, undefined, () => {
+      }, () => {
         instalarVRM(obj, def, true);
         completar();
       });
@@ -2270,7 +2283,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       const asiento = 1 - p;
       ag.modelo.position.y = ag.modeloBaseY - asiento * 0.34 + (caminando
         ? Math.sin(cicloPaso) * 0.006
-        : celebrando ? Math.abs(Math.sin(t * 9 + ag.fase)) * 0.075
+        : celebrando ? 0
         : tecleando ? respiracion * 0.009 : respiracion * 0.014);
       ag.modelo.rotation.x = caminando ? -0.012 : tecleando ? 0.006 : 0;
       ag.modelo.rotation.z = caminando
@@ -2333,7 +2346,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       }
       }
       if (ag.modeloAcciones?.size) {
-        const cuello = ag.rig?.get('spine.005');
+        const cuello = ag.rig?.get('mixamorig:Head') || ag.rig?.get('spine.005');
         if (cuello?.bone && ag.gazeDelta) {
           const dx = jugador.pos.x - ag.grupo.position.x;
           const dz = jugador.pos.z - ag.grupo.position.z;
