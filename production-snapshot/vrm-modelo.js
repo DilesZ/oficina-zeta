@@ -151,7 +151,9 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   const ancho = def.complexion === 'fuerte' ? 1.13 : def.complexion === 'esbelta' ? 0.93 : 1;
   const grupo = new THREE.Group();
   grupo.scale.set(s * ancho, s, s * ancho);
-  // el modelo mira a -Z (convención glTF), igual que la oficina: sin giro
+  // El GLB de Trunks usa +Z como frente (igual que su helper avatar.js).
+  // La oficina orienta el avatar suponiendo que el frente local es -Z.
+  if (def.nombre === 'Trunks') raiz.rotation.y = Math.PI;
   grupo.add(raiz);
 
   const materialesClonados = [];

@@ -1,4 +1,4 @@
-const CACHE='oficina-zeta-v53';
+const CACHE='oficina-zeta-v54';
 const ARCHIVOS=['.','index.html','ui.css','ui.js','oficina.js','valencia-3d.js','anime.js','anime-modelo.js','vrm-modelo.js','identidad-vrm.js','toon.js','post.js','datos.js','cuenta-atras.js','tokens.js','social.js','social.css','departamentos.js','departamentos.css','estado.json','manifest.webmanifest','icono.svg','icono-192.png','icono-512.png','icono-maskable.png','valencia/ciudad-3d.json','valencia/pnoa-valencia.jpg','valencia/creditos.html','lib/three.module.min.js','lib/three.core.min.js','lib/GLTFLoader.js','lib/MeshoptDecoder.js','lib/BufferGeometryUtils.js','lib/SkeletonUtils.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>Promise.allSettled(ARCHIVOS.map(a=>c.add(a)))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
