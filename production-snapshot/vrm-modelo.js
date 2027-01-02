@@ -178,6 +178,9 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     o.castShadow = sombras;
     o.receiveShadow = false;
     const original = o.material;
+    const nombreMat = String(original.name || '').toLowerCase();
+    const esCaraTrunks = def.nombre === 'Trunks' && !!o.morphTargetDictionary;
+    const recolorearCaraTrunks = esCaraTrunks && ['iris', 'iris2', 'pelo'].includes(nombreMat);
     // El optimizador quitó NORMAL y dejó materiales unlit (pegatina plana):
     // recalcular normales y pasar a toon cel + rim = personaje iluminado.
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
@@ -185,7 +188,10 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     const mat = materialToon({
       map: original.map || null,
       // Pixal3D trae el color por vértice, sin textura: sin esto, blanco.
-      vertexColors: !!o.geometry.attributes.color,
+      // COLOR_0 del GLB conserva el naranja original de los iris y el tono
+      // oscuro de las cejas. En estas tres primitivas faciales se desactiva
+      // para que el color de identidad de Trunks sea el que se vea.
+      vertexColors: !!o.geometry.attributes.color && !recolorearCaraTrunks,
       // Trunks combina COLOR_0 con baseColorFactor. Poner blanco aquí
       // eliminaba el color de todos sus materiales y dejaba el avatar blanco.
       color: def.nombre === 'Trunks'
@@ -199,16 +205,12 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
       side: original.side,
     }, esCalca ? 0 : 0.16);
     mat.name = original.name;
-    if (def.nombre === 'Trunks') {
-      let nodoCara = o, esCara = false;
-      while (nodoCara && nodoCara !== raiz) {
-        if (nodoCara.name === 'Cara' || nodoCara.name.startsWith('Cara_')) { esCara = true; break; }
-        nodoCara = nodoCara.parent;
-      }
-      const nombreMat = String(original.name || '').toLowerCase();
-      if (esCara && nombreMat === 'iris') mat.color.set(def.ojos || '#2563eb');
-      if (esCara && nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb').multiplyScalar(0.58);
-      if (esCara && nombreMat === 'pelo') mat.color.set(def.pelo || '#9aa7e8');
+    // Ojos azules y cejas lavanda de Trunks. El material se selecciona por
+    // nombre dentro de la malla facial (que tiene morph targets), no por nodo.
+    if (esCaraTrunks) {
+      if (nombreMat === 'iris') mat.color.set(def.ojos || '#2563eb');
+      if (nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb').multiplyScalar(0.58);
+      if (nombreMat === 'pelo') mat.color.set(def.pelo || '#9aa7e8');
     }
     materialesClonados.push(mat);
     const destino = heroeV2 ? null : colorParaMaterial(original.name || '', def);
