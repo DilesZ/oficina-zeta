@@ -62,6 +62,7 @@ export function montarDepartamentos({ contenedor = document.body } = {}) {
     departamentos: DEPARTAMENTOS,
     instrucciones: [],
     usuario: null,
+    sesionResuelta: false,
     esAdmin: false,
     cargado: false,
     enviando: false,
@@ -271,6 +272,18 @@ export function montarDepartamentos({ contenedor = document.body } = {}) {
   }
 
   async function refrescar() {
+    // Esta API requiere sesión. La cuenta comunica su estado, así que un
+    // visitante no genera una petición 401 al abrir la oficina ni en polling.
+    if (!S.vivo || !S.sesionResuelta) return;
+    if (!S.usuario) {
+      S.cargado = true;
+      S.esAdmin = false;
+      S.error = '';
+      S.instrucciones = [];
+      S.firma = '';
+      pintar();
+      return;
+    }
     try {
       const { datos } = await api('/api/departamentos?limite=100');
       if (Array.isArray(datos.departamentos) && datos.departamentos.length) {
@@ -297,10 +310,28 @@ export function montarDepartamentos({ contenedor = document.body } = {}) {
   function programar() {
     if (!S.vivo) return;
     clearTimeout(S.temporizador);
+    if (!S.usuario) return;
     S.temporizador = setTimeout(async () => {
-      if (!document.hidden) await refrescar();
+      if (!document.hidden && S.usuario) await refrescar();
       programar();
     }, S.abierto ? 5000 : 15000);
+  }
+
+  function alCambiarSesion(evento) {
+    S.sesionResuelta = true;
+    S.usuario = evento.detail?.usuario || null;
+    S.esAdmin = false;
+    S.error = evento.detail?.error || '';
+    S.firma = '';
+    if (!S.usuario) {
+      clearTimeout(S.temporizador);
+      S.instrucciones = [];
+      S.cargado = true;
+      pintar();
+      return;
+    }
+    S.cargado = false;
+    refrescar().finally(programar);
   }
 
   async function enviarInstruccion() {
@@ -388,9 +419,8 @@ export function montarDepartamentos({ contenedor = document.body } = {}) {
     enviarInstruccion();
   });
 
+  window.addEventListener('oficina:sesion-cambiada', alCambiarSesion);
   pintar();
-  refrescar();
-  programar();
 
   return {
     abrir,
@@ -399,6 +429,7 @@ export function montarDepartamentos({ contenedor = document.body } = {}) {
     destruir() {
       S.vivo = false;
       clearTimeout(S.temporizador);
+      window.removeEventListener('oficina:sesion-cambiada', alCambiarSesion);
       raiz.remove();
     },
   };

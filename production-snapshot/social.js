@@ -1395,6 +1395,7 @@ export function montarSocial({ contenedor, oficina } = {}) {
     salirDeVoz('');
     S.generacionSesion++;
     S.usuario = null;
+    notificarSesion();
     S.personas = [];
     movimiento.clear();
     S.errorConexion = '';
@@ -1433,6 +1434,7 @@ export function montarSocial({ contenedor, oficina } = {}) {
 
   function fijarUsuario(usuario) {
     S.usuario = usuario;
+    notificarSesion();
     S.errorConexion = '';
     fijarNombrePropio();
     pintarTodo();
@@ -1450,10 +1452,12 @@ export function montarSocial({ contenedor, oficina } = {}) {
       if (usuario) fijarUsuario(usuario);
       else {
         S.usuario = null;
+        notificarSesion();
         fijarNombrePropio();
         pintarTodo();
       }
     } catch {
+      notificarSesion('No se pudo comprobar la sesión. Comprueba la conexión e inténtalo de nuevo.');
       S.mensajeCuenta = 'No se pudo comprobar tu sesión. Puedes intentar entrar igualmente.';
       pintarModoCuenta();
       pintarTodo();
@@ -1511,6 +1515,7 @@ export function montarSocial({ contenedor, oficina } = {}) {
       await api('/api/cuentas', { metodo: 'POST', cuerpo: { accion: 'logout' } });
     } catch { /* salimos en local aunque la red falle */ }
     S.usuario = null;
+    notificarSesion();
     S.personas = [];
     movimiento.clear();
     S.errorConexion = '';
@@ -1523,6 +1528,12 @@ export function montarSocial({ contenedor, oficina } = {}) {
     pintarModoCuenta();
     pintarTodo();
     avisar('Has salido. Puedes seguir viendo la oficina como invitado.');
+  }
+
+  function notificarSesion(error = '') {
+    window.dispatchEvent(new CustomEvent('oficina:sesion-cambiada', {
+      detail: { usuario: S.usuario, error },
+    }));
   }
 
   /* ============================ Voz (WebRTC) ============================ */
