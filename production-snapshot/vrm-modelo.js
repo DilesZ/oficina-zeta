@@ -185,6 +185,10 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
     // las capas por nombre para que no dependan del color por vértice del GLB.
     const esModeloPersonal = def.nombre === 'Trunks' || !!modeloAvatar;
     const esOjoPersonal = esModeloPersonal && ['iris', 'iris2', 'pupila'].includes(nombreMat);
+    // ojo_blanco y linea forman la esclerótica y el contorno. El GLB trae
+    // algunas caras al revés: si se dibujan por un solo lado, desaparece un ojo.
+    const esCapaOjoPersonal = esModeloPersonal
+      && ['iris', 'iris2', 'pupila', 'ojo_blanco', 'linea', 'brillo'].includes(nombreMat);
     const recolorearTrunks = def.nombre === 'Trunks' && ['iris', 'iris2', 'pupila', 'pelo'].includes(nombreMat);
     // El optimizador quitó NORMAL y dejó materiales unlit (pegatina plana):
     // recalcular normales y pasar a toon cel + rim = personaje iluminado.
@@ -223,9 +227,9 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
         toneMapped: false,
       });
     }
-    if (modeloAvatar && esOjoPersonal) {
-      // El glTF lleva alguna capa del iris con las normales invertidas; el
-      // material PBR conserva el detalle al dibujar ambas caras.
+    if (esCapaOjoPersonal) {
+      // El glTF lleva capas de ambos ojos con normales invertidas. Mantener el
+      // material original y dibujarlo a dos caras conserva su forma y detalle.
       mat.side = THREE.DoubleSide;
       mat.needsUpdate = true;
     }
@@ -272,7 +276,7 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
       mat.depthTest = true;
       const esCalcaCara = /Eye|Face/.test(original.name || '');
       mat.alphaTest = esCalcaCara ? 0.32 : 0;
-      if (!/Hair/.test(original.name || '') && !esOjoPersonal) mat.side = THREE.FrontSide;
+      if (!/Hair/.test(original.name || '') && !esCapaOjoPersonal) mat.side = THREE.FrontSide;
       mat.toneMapped = false;
     }
     o.material = mat;
