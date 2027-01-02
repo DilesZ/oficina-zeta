@@ -1375,6 +1375,20 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   // El procedural solo se muestra si falla el modelo real. Así no se ve un
   // personaje de una forma mientras carga y luego otro al sustituirlo.
   let destruido = false;
+  // Los GLB son los modelos normales. Construir además 17 cuerpos
+  // procedurales ocultos bloqueaba el hilo principal durante el arranque;
+  // crea ese respaldo solo si fallan tanto GLB como VRM.
+  function asegurarProcedural(obj) {
+    if (!obj.esAgente || obj.proceduralConstruido) return;
+    obj.proceduralConstruido = true;
+    const matVC = materialAnime();
+    obj.cuerpo.add(torsoAnime(obj.def).construir(matVC, sombras));
+    obj.cabeza.add(cabezaAnime(obj.def).construir(matVC, sombras));
+    obj.brazoL.add(brazoAnime(obj.def, -1).construir(matVC, sombras));
+    obj.brazoR.add(brazoAnime(obj.def, 1).construir(matVC, sombras));
+    obj.piernaL.add(piernaAnime(obj.def, -1, 0.6).construir(matVC, false));
+    obj.piernaR.add(piernaAnime(obj.def, 1, 0.6).construir(matVC, false));
+  }
   function instalarVRM(obj, def, ocultarMientrasCarga = false) {
     if (ocultarMientrasCarga) {
       obj.proc.visible = false;
@@ -1388,6 +1402,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       if (obj.insignia) obj.insignia.visible = false;
     }).catch(() => {
       if (ocultarMientrasCarga && !obj.cancelado && !destruido) {
+        asegurarProcedural(obj);
         obj.proc.visible = true;
         if (obj.insignia) obj.insignia.visible = true;
       }
@@ -1495,10 +1510,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     const proc = new THREE.Group(); grupo.add(proc); // fallback procedural
     const cuerpo = new THREE.Group(); proc.add(cuerpo);
     const def = animeDeAgente(datos, i); // personaje anime fijo por agente
-    const matVC = materialAnime();
-    cuerpo.add(torsoAnime(def).construir(matVC, sombras));
     const cabeza = new THREE.Group(); cabeza.position.y = 1.46; cuerpo.add(cabeza);
-    cabeza.add(cabezaAnime(def).construir(matVC, sombras));
     // insignia de estado en el pecho
     const insignia = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10),
       new THREE.MeshBasicMaterial({ color: COLOR_ESTADO[datos.estado] || color, toneMapped: false }));
@@ -1512,14 +1524,12 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     // brazos con pivote en el hombro (manga + mano en una malla)
     const hacerBrazo = lado => {
       const pivote = new THREE.Group(); pivote.position.set(0.27 * lado, 1.14, 0);
-      pivote.add(brazoAnime(def, lado).construir(matVC, sombras));
       pivote.rotation.z = lado * 0.16; cuerpo.add(pivote); return pivote;
     };
     const brazoL = hacerBrazo(-1), brazoR = hacerBrazo(1);
     // piernas con pivote en la cadera (pantalón + zapato en una malla)
     const hacerPierna = lado => {
       const pivote = new THREE.Group(); pivote.position.set(0.11 * lado, 0.6, 0);
-      pivote.add(piernaAnime(def, lado, 0.6).construir(matVC, false));
       proc.add(pivote); return pivote;
     };
     const piernaL = hacerPierna(-1), piernaR = hacerPierna(1);
@@ -1538,6 +1548,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     grupo.add(proxy); clicables.push(proxy);
     scene.add(grupo);
     const agente = {
+      esAgente: true, proceduralConstruido: false,
       datos, def, mesa, grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, nombre, nombreInfo, burbuja, burbujaInfo, insignia, anilloEstado,
       fase: i * 1.7, pose: 0, // 0 sentado, 1 de pie
       estadoAnim: 'sentado', ruta: [], indiceRuta: 0, espera: 0, destinoYaw: 0,
