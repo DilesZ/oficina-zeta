@@ -45,6 +45,11 @@ const SALAS = [
 
 const ICONO_PASEO = '<circle cx="6" cy="19" r="2.6"/><circle cx="18" cy="5" r="2.6"/><path d="M8.2 17.4C12 14 12 10 15.8 6.6" stroke-dasharray="3 3"/>';
 const ICONO_CHEVRON = '<path d="m6 9 6 6 6-6"/>';
+const AGENTES_GOJO = new Set([
+  'zeta', 'graficos-3d', 'curriculo', 'qa', 'musica', 'datos', 'interfaz',
+  'publicacion', 'zona-medio', 'zona-ingles', 'personajes', 'dominio',
+  'rendimiento', 'accesibilidad', 'game-feel', 'eso', 'orquestador',
+]);
 
 function el(tag, clase, texto) {
   const nodo = document.createElement(tag);
@@ -745,8 +750,9 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
     const ultimaPieza = (raizSalud && raizSalud.ultimaPieza) || ultimasPiezas[0] || null;
     const antiguedades = agentes.map((a) => antiguedadActual(a)).filter((s) => s != null);
     const gojo = agentes.find((a) => a.id === 'orquestador') || null;
-    const libres = agentes.filter((a) => a.id !== 'orquestador' &&
-      a.estado === 'descanso' && !a.tareaAbierta);
+    const libres = agentes.filter((a) => AGENTES_GOJO.has(a.id) && a.id !== 'orquestador' &&
+      a.estado === 'descanso' && !a.tareaAbierta &&
+      !String(a.tarea || '').startsWith('Bloqueada por Gojo; pendiente de reasignación'));
     const rondaTexto = gojo ? String(gojo.tarea || '') : '';
     const ronda = rondaTexto.match(/^Ronda cada 5 min:\s*(\d+) bloqueadas,\s*(\d+) reasignadas,\s*(\d+) pendientes;\s*(\d+) agentes libres\./i);
     return {
@@ -854,7 +860,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
       }
       if (s.gojo.libres.length) {
         const listaLibres = el('div', 'oz-gojo-libres');
-        listaLibres.append(el('span', 'oz-gojo-etiqueta', 'Disponibles'));
+        listaLibres.append(el('span', 'oz-gojo-etiqueta', 'Disponibles para Gojo'));
         s.gojo.libres.slice(0, 6).forEach((agente) => {
           const btn = el('button', 'oz-gojo-agente', agente.nombre || agente.id);
           btn.type = 'button';
@@ -867,7 +873,11 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
         }
         rondaGojo.append(listaLibres);
       } else {
-        rondaGojo.append(el('p', 'oz-gojo-sin-ronda', 'No hay agentes libres en este momento.'));
+        const pendientes = s.gojo.ronda ? Number(s.gojo.ronda[3]) : 0;
+        rondaGojo.append(el('p', 'oz-gojo-sin-ronda', pendientes
+          ? 'No hay agentes libres; ' + pendientes + (pendientes === 1
+            ? ' tarea sigue pendiente de reasignación.' : ' tareas siguen pendientes de reasignación.')
+          : 'No hay agentes libres en este momento.'));
       }
       saludDetalle.append(rondaGojo);
     }
