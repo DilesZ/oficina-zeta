@@ -1,4 +1,4 @@
-// Oficina Zeta — oficina 3D caminable (Three.js, todo procedural, sin assets externos).
+// Oficina Zeta — oficina 3D caminable (Three.js, escena propia y fotos licenciadas de Valencia).
 // API: iniciarOficina({canvas, estado, onSeleccion})
 //   -> {teletransportar, setPaseoAuto, actualizarEstado, actualizarPersonas,
 //       setNombrePropio, dispose, info}
@@ -696,6 +696,7 @@ const SALAS = {
   'cafe': { pos: [-8.5, 3.3], yaw: Math.PI, pitch: -0.05 },
   'disenadores': { pos: [13.5, -3.1], yaw: 0, pitch: -0.05 },
   'musical': { pos: [12.5, 3.3], yaw: Math.PI, pitch: -0.05 },
+  'terraza': { pos: [-18.1, -22.1], yaw: 0, pitch: -0.03 },
 };
 
 export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
@@ -857,20 +858,89 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     if (z1 > d2) mate.caja(0.2, 0.14, z1 - d2, x, 0.07, (d2 + z1) / 2, { color: NEGRO });
   };
   // exteriores con banda de ventana (norte y sur), macizos este/oeste
-  const exteriorH = (z) => {
-    pared(48.4, 0.85, 0.24, 0, 0.42, z); pared(48.4, 0.55, 0.24, 0, 3.17, z);
+  const exteriorH = (z, puertaX = null) => {
+    const xMin = -24.2, xMax = 24.2, puertaMitad = 1.48;
+    if (puertaX == null) pared(48.4, 0.85, 0.24, 0, 0.42, z);
+    else {
+      const izq = puertaX - puertaMitad - xMin, der = xMax - puertaX - puertaMitad;
+      pared(izq, 0.85, 0.24, xMin + izq / 2, 0.42, z);
+      pared(der, 0.85, 0.24, puertaX + puertaMitad + der / 2, 0.42, z);
+    }
+    pared(48.4, 0.55, 0.24, 0, 3.17, z);
     for (let i = 0; i <= 12; i++) pared(0.24, 2.05, 0.24, -24.1 + i * 4.02, 1.87, z, GRISCLARO);
-    cristal.caja(48.2, 2.02, 0.02, 0, 1.87, z, { color: '#dbe9f2' });
-    mate.caja(48.4, 0.1, 0.3, 0, 0.88, z, { color: NEGRO });
+    if (puertaX == null) {
+      cristal.caja(48.2, 2.02, 0.02, 0, 1.87, z, { color: '#dbe9f2' });
+      mate.caja(48.4, 0.1, 0.3, 0, 0.88, z, { color: NEGRO });
+      col(0, z, 24.2, 0.16, 3.45);
+    } else {
+      const puertaMin = puertaX - puertaMitad, puertaMax = puertaX + puertaMitad;
+      const panelIzq = puertaMin - xMin, panelDer = xMax - puertaMax;
+      cristal.caja(panelIzq, 2.02, 0.02, xMin + panelIzq / 2, 1.87, z, { color: '#dbe9f2' });
+      cristal.caja(panelDer, 2.02, 0.02, puertaMax + panelDer / 2, 1.87, z, { color: '#dbe9f2' });
+      // Dos hojas de vidrio abiertas dejan un paso ancho al balcón.
+      cristal.caja(0.55, 2.02, 0.025, puertaMin + 0.28, 1.87, z, { color: '#dbe9f2' });
+      cristal.caja(0.55, 2.02, 0.025, puertaMax - 0.28, 1.87, z, { color: '#dbe9f2' });
+      metal.caja(0.1, 2.1, 0.14, puertaMin, 1.88, z, { color: NEGRO });
+      metal.caja(0.1, 2.1, 0.14, puertaMax, 1.88, z, { color: NEGRO });
+      metal.caja(2.96, 0.08, 0.14, puertaX, 2.92, z, { color: NEGRO });
+      metal.caja(2.96, 0.07, 0.14, puertaX, 0.05, z, { color: GRIS });
+      mate.caja(panelIzq, 0.1, 0.3, xMin + panelIzq / 2, 0.88, z, { color: NEGRO });
+      mate.caja(panelDer, 0.1, 0.3, puertaMax + panelDer / 2, 0.88, z, { color: NEGRO });
+      col(xMin + (puertaMin - xMin) / 2, z, (puertaMin - xMin) / 2, 0.16, 3.45);
+      col(puertaMax + (xMax - puertaMax) / 2, z, (xMax - puertaMax) / 2, 0.16, 3.45);
+    }
     mate.caja(48.4, 0.1, 0.3, 0, 2.86, z, { color: NEGRO });
-    col(0, z, 24.2, 0.16, 3.45);
   };
-  exteriorH(-16.12); exteriorH(16.12);
+  const PUERTA_TERRAZA_X = -18.07;
+  exteriorH(-16.12, PUERTA_TERRAZA_X); exteriorH(16.12);
   muroV(-16, 16, -24.12); muroV(-16, 16, 24.12);
   const cieloTex = texturaCielo();
+  const cielosExterior = [];
   for (const [z, ry] of [[-16.9, 0], [16.9, Math.PI]]) {
     const cielo = new THREE.Mesh(new THREE.PlaneGeometry(49, 3.1), new THREE.MeshBasicMaterial({ map: cieloTex, toneMapped: false }));
-    cielo.position.set(0, 1.95, z); cielo.rotation.y = ry; scene.add(cielo);
+    cielo.position.set(0, 1.95, z); cielo.rotation.y = ry; scene.add(cielo); cielosExterior.push(cielo);
+  }
+
+  // Terraza abierta al norte: tarima, barandilla de cristal y asientos bajos.
+  // El paso de 2,96 m se alinea con la puerta que cruza el muro norte.
+  madera.caja(12.1, 0.16, 12.35, -18.05, -0.08, -22.15,
+    { color: '#a77c52', uv: [8, 8] });
+  const terrazaLuz = new THREE.PointLight('#ffd7a1', 1.7, 11, 1.8);
+  terrazaLuz.position.set(-18.05, 3.2, -21.2); scene.add(terrazaLuz);
+  // Barandillas de vidrio y postes de acero oscuro.
+  cristal.caja(11.9, 1.06, 0.045, -18.05, 0.98, -28.18, { color: '#d5e7ee' });
+  cristal.caja(0.045, 1.06, 11.95, -24.02, 0.98, -22.18, { color: '#d5e7ee' });
+  cristal.caja(0.045, 1.06, 11.95, -12.08, 0.98, -22.18, { color: '#d5e7ee' });
+  for (const x of [-24.02, -21.04, -18.05, -15.06, -12.08]) {
+    metal.caja(0.07, 1.12, 0.07, x, 1.0, -28.18, { color: NEGRO });
+    metal.caja(0.08, 0.09, 0.08, x, 1.58, -28.18, { color: '#aeb8bf' });
+  }
+  for (const x of [-24.02, -12.08]) for (const z of [-25.2, -22.2, -19.2, -16.22])
+    metal.caja(0.07, 1.12, 0.07, x, 1.0, z, { color: NEGRO });
+  metal.caja(11.9, 0.09, 0.1, -18.05, 1.56, -28.18, { color: '#aeb8bf' });
+  metal.caja(0.1, 0.09, 11.95, -24.02, 1.56, -22.18, { color: '#aeb8bf' });
+  metal.caja(0.1, 0.09, 11.95, -12.08, 1.56, -22.18, { color: '#aeb8bf' });
+
+  // Banco de madera, mesa redonda y maceteros con vegetación mediterránea.
+  const bancoTerraza = (x, z) => {
+    madera.caja(1.45, 0.12, 0.72, x, 0.48, z, { color: '#a77c52', uv: [3, 2] });
+    madera.caja(1.45, 0.58, 0.12, x, 0.78, z + 0.3, { color: '#a77c52', rz: -0.08, uv: [3, 2] });
+    for (const dx of [-0.58, 0.58]) metal.caja(0.055, 0.46, 0.62, x + dx, 0.23, z, { color: NEGRO });
+    col(x, z, 0.82, 0.48, 1.2);
+  };
+  bancoTerraza(-21.75, -22.0); bancoTerraza(-20.0, -22.0);
+  madera.cil(0.47, 0.47, 0.075, -14.15, 0.68, -23.45, { color: '#a77c52', uv: [3, 3], seg: 28 });
+  metal.cil(0.04, 0.04, 0.65, -14.15, 0.34, -23.45, { color: NEGRO, seg: 12 });
+  metal.cil(0.32, 0.32, 0.045, -14.15, 0.06, -23.45, { color: NEGRO, seg: 20 });
+  col(-14.15, -23.45, 0.5, 0.5, 0.78);
+  for (const [px, pz] of [[-23.05, -17.25], [-13.05, -17.25], [-23.05, -27.1], [-13.05, -27.1]]) {
+    madera.caja(1.0, 0.44, 0.78, px, 0.22, pz, { color: '#6e5138', uv: [2, 2] });
+    mate.caja(0.9, 0.12, 0.68, px, 0.5, pz, { color: '#493b2c' });
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * Math.PI * 2, dx = Math.cos(a) * (0.12 + (i % 3) * 0.12), dz = Math.sin(a) * (0.12 + (i % 2) * 0.12);
+      hojas.hoja(0.52 + (i % 3) * 0.1, 0.15, px + dx, 0.52, pz + dz,
+        { color: i % 2 ? '#4e795b' : '#68895a', rz: a, rx: -0.12 });
+    }
   }
   // muros del pasillo: la única entrada a cada sala
   muroH(-24, 24, -1.7, [-10.4, 0.8, 13.5]);   // open space · proyectos · diseñadores
@@ -905,6 +975,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   puerta(0.5, 1.7, 'REUNIONES', '#f9a8d4', 1);
   puerta(12.5, 1.7, 'SALA MUSICAL', '#c084fc', 1);
   letrero('OFICINA ZETA', '#a78bfa', -15.5, 2.7, 15.92, Math.PI);
+  letrero('TERRAZA · VALENCIA', '#fbbf24', PUERTA_TERRAZA_X, 2.98, -15.87, 0);
   // directorio de departamentos en la entrada (pared oeste): quién manda dónde
   const DEPARTAMENTOS = [['DIRECCIÓN', '#a78bfa'], ['PROGRAMACIÓN', '#7dd3fc'], ['DISEÑO', '#f472b6'],
     ['MÚSICA', '#c084fc'], ['DATOS / IA', '#5eead4'], ['CALIDAD / QA', '#fbbf24'],
@@ -912,6 +983,72 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   DEPARTAMENTOS.forEach(([nombre, color], i) => {
     letrero(nombre, color, -23.94, i < 4 ? 2.55 : 1.85, 3.6 + (i % 4) * 2.35, Math.PI / 2);
   });
+
+  // Fotografías reales de Valencia en los ventanales. El mosaico conserva
+  // una foto por cada paño y deja libre el hueco de la puerta a la terraza.
+  const crearAtlasVentanas = (imagenes, orden) => {
+    const ancho = Math.min(4096, renderer.capabilities.maxTextureSize || 4096);
+    const [c, x] = lienzo(ancho, Math.max(86, Math.round(ancho * 2.02 / 48.4)));
+    for (let i = 0; i < 12; i++) {
+      const img = imagenes[orden[i % orden.length]].image;
+      const px = i * c.width / 12, pw = c.width / 12, ph = c.height;
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      const objetivo = pw / ph, origen = iw / ih;
+      let sx = 0, sy = 0, sw = iw, sh = ih;
+      if (origen > objetivo) { sw = ih * objetivo; sx = (iw - sw) / 2; }
+      else { sh = iw / objetivo; sy = (ih - sh) * 0.47; }
+      x.drawImage(img, sx, sy, sw, sh, px, 0, pw, ph);
+    }
+    const tex = textura(c);
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  };
+  const crearMallaVentanas = (mapa, z, omitirPuerta = false) => {
+    const posiciones = [], uvs = [], indices = [];
+    for (let i = 0; i < 12; i++) {
+      if (omitirPuerta && i === 1) continue;
+      const centro = -22.09 + i * 4.02, ancho = 3.78, y0 = 0.86, y1 = 2.88;
+      const base = posiciones.length / 3, x0 = centro - ancho / 2, x1 = centro + ancho / 2;
+      posiciones.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z);
+      const u0 = i / 12, u1 = (i + 1) / 12;
+      uvs.push(u0, 0, u1, 0, u1, 1, u0, 1);
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(posiciones, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices); geo.computeBoundingSphere();
+    const material = new THREE.MeshBasicMaterial({ map: mapa, toneMapped: false, side: THREE.DoubleSide });
+    return new THREE.Mesh(geo, material);
+  };
+  const cargarVistasValencia = async () => {
+    const loader = new THREE.TextureLoader();
+    const rutas = ['ciudad-artes-ciencias.jpg', 'turia-agora.jpg', 'jardin-turia.jpg'];
+    const imagenes = await Promise.all(rutas.map(nombre => new Promise((resolve, reject) => {
+      loader.load('./valencia/' + nombre, resolve, undefined, reject);
+    })));
+    imagenes.forEach(foto => { foto.colorSpace = THREE.SRGBColorSpace; foto.needsUpdate = true; });
+    const ordenNorte = [0, 0, 1, 0, 2, 0, 0, 1, 0, 2, 0, 0];
+    const ordenSur = [2, 1, 2, 2, 1, 0, 2, 2, 1, 2, 0, 2];
+    const atlasNorte = crearAtlasVentanas(imagenes, ordenNorte);
+    const atlasSur = crearAtlasVentanas(imagenes, ordenSur);
+    const ventanaNorte = crearMallaVentanas(atlasNorte, -16.31, true);
+    const ventanaSur = crearMallaVentanas(atlasSur, 16.31, false);
+    ventanaNorte.renderOrder = ventanaSur.renderOrder = 1;
+    scene.add(ventanaNorte, ventanaSur);
+    cielosExterior.forEach(cielo => { cielo.visible = false; });
+
+    // Tres fondos fotográficos envuelven la terraza y forman una vista amplia.
+    const panelFoto = (texturaFoto, ancho, alto, x, y, z, ry = 0) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto),
+        new THREE.MeshBasicMaterial({ map: texturaFoto, toneMapped: false, side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m;
+    };
+    panelFoto(imagenes[0], 12.0, 9.0, -18.05, 4.55, -28.34);
+    panelFoto(imagenes[1], 12.0, 7.96, -24.14, 4.55, -22.15, Math.PI / 2);
+    panelFoto(imagenes[2], 12.0, 7.96, -11.96, 4.55, -22.15, -Math.PI / 2);
+  };
+  cargarVistasValencia().catch(error => console.warn('[vistas] no se pudieron cargar las fotos de Valencia:', error));
 
   // ----- paneles funcionales en el open space: tokens y proyectos en curso -----
   const pantallaTokens = crearPantallaTokens(estado.tokens);
@@ -1801,15 +1938,19 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       }
       if (t0 <= t1 && t0 > 0.05 && objetivo.y + dir.y * t0 < (c.altura || 1.0)) permitida = Math.min(permitida, t0 - 0.15);
     }
-    // límites de la planta (paredes exteriores)
-    for (const [o, d, lim] of [[objetivo.x, dir.x, 23.8], [objetivo.z, dir.z, 15.8]]) {
+    // La terraza tiene su propio perímetro y no tiene techo.
+    const enTerraza = objetivo.z < -15.55;
+    const limites = enTerraza
+      ? [[objetivo.x, dir.x, -23.8, -12.2], [objetivo.z, dir.z, -27.8, -15.8]]
+      : [[objetivo.x, dir.x, -23.8, 23.8], [objetivo.z, dir.z, -15.8, 15.8]];
+    for (const [o, d, min, max] of limites) {
       if (Math.abs(d) > 1e-6) {
-        const t = ((d > 0 ? lim : -lim) - o) / d;
+        const t = ((d > 0 ? max : min) - o) / d;
         if (t > 0) permitida = Math.min(permitida, t - 0.15);
       }
     }
     // ni bajo el suelo ni sobre el techo
-    if (dir.y > 0.01) permitida = Math.min(permitida, (3.15 - objetivo.y) / dir.y);
+    if (dir.y > 0.01) permitida = Math.min(permitida, ((enTerraza ? 12 : 3.15) - objetivo.y) / dir.y);
     if (dir.y < -0.01) permitida = Math.min(permitida, (0.3 - objetivo.y) / dir.y);
     return clamp(permitida, Math.min(0.3, distMax), distMax);
   }
@@ -1854,10 +1995,21 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     }
   }
 
-  function resolverColisiones(p) {
+  function resolverColisiones(p, anterior = null) {
     // anexos al este en ambas mitades (diseñadores z<0, musical z>0): solo
     // se entra por sus puertas, el resto lo cierran las colisiones de pared
-    p.x = clamp(p.x, -23.55, 23.55); p.z = clamp(p.z, -15.55, 15.55);
+    p.x = clamp(p.x, -23.55, 23.55);
+    const enTerraza = p.z < -15.55;
+    const puertaMin = PUERTA_TERRAZA_X - 1.65, puertaMax = PUERTA_TERRAZA_X + 1.65;
+    if (enTerraza) {
+      const cruzaDesdeOficina = anterior && anterior.z >= -15.55;
+      if (cruzaDesdeOficina && (p.x < puertaMin || p.x > puertaMax)) p.z = -15.55;
+      else { p.x = clamp(p.x, -23.55, -12.45); p.z = clamp(p.z, -27.72, -15.55); }
+    } else {
+      p.z = clamp(p.z, -15.55, 15.55);
+      const vuelveDeTerraza = anterior && anterior.z < -15.55;
+      if (vuelveDeTerraza && (p.x < puertaMin || p.x > puertaMax)) p.z = -15.55;
+    }
     const r = 0.34;
     for (const c of colisiones) {
       const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1);
@@ -2378,7 +2530,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       }
       jugador.vel.lerp(deseada, Math.min(1, dt * 9));
       jugador.pos.addScaledVector(jugador.vel, dt);
-      resolverColisiones(jugador.pos);
+      resolverColisiones(jugador.pos, posAnterior);
     }
 
     for (const pr of proyectores) {
@@ -2511,6 +2663,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
 
   const salaActual = () => {
     const { x, z } = jugador.pos;
+    if (z < -15.55 && x < -12.2) return 'terraza';
     if (z < -1.7) return x < -1 ? 'open-space' : x < 8 ? 'proyectos' : 'disenadores';
     if (z > 1.7) return x < -12 ? 'entrada' : x < -5 ? 'cafe' : x < 6 ? 'reuniones' : 'musical';
     return 'pasillo';
@@ -2521,7 +2674,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     sombras, esTactil, calidad: esTactil ? 'movil-sin-sombras' : 'pc-sombra-2048',
     pos: [jugador.pos.x, jugador.pos.z], yaw: jugador.yaw,
     sala: salaActual(), personas: personasVivas.size, altura: jugador.altura, enSuelo: jugador.enSuelo,
-    proyectores: proyectores.map(q => [q.id, q.apertura]), planta: [48, 32],
+    proyectores: proyectores.map(q => [q.id, q.apertura]), planta: [48, 32], terraza: [12, 12],
     camaraDistancia: camDistSuave, camaraDistanciaObjetivo: camDistObjetivo,
     pixelRatio: ratioActual, fpsAprox, nivelLOD, webgpuDisponible, renderer: 'webgl-aces-srgb',
     avatarPropio: avatarPropio.grupo.visible, nombrePropio, vrm: estadoVRM(),

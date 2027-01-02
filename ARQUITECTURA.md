@@ -68,6 +68,7 @@ Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> 
 - `api/eventos.js`: POST con `x-oficina-token` contra `OFICINA_TOKEN` (variable de entorno en Vercel).
 - `db/schema.sql` + `db/sembrar.js`: tablas agentes/proyectos/eventos y siembra desde `estado.json`.
 - Variables en Vercel: `DATABASE_URL` (Neon, proyecto oficina-zeta) y `OFICINA_TOKEN`. Ningún secreto en el repo.
+- `production-snapshot/oficina.js`: la terraza de Valencia se accede desde la puerta del ventanal norte o con la tecla `8`; las vistas usan fotos locales optimizadas del Jardín del Turia y la Ciudad de las Artes y las Ciencias. `production-snapshot/valencia/creditos.html` contiene autores y licencias; el service worker v39 guarda las fotos para uso sin conexión.
 
 ## Qué falta para que sea real de verdad
 

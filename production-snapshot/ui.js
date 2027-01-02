@@ -16,7 +16,7 @@
 //   tareaAbierta, estadoDeclarado, revisionesEta. Sin esos campos (foto
 //   estado.json) el panel de salud degrada a lo derivable de los agentes.
 // - onTeletransporte(idSala): 'entrada' | 'open-space' | 'sala-proyectos'
-//   | 'reuniones' | 'cafe' | 'disenadores' | 'musical'.
+//   | 'reuniones' | 'cafe' | 'disenadores' | 'musical' | 'terraza'.
 // - onPaseo(activo: boolean): se llama al activar/desactivar el paseo
 //   automático (también con false si el usuario se teletransporta a mano).
 //
@@ -39,6 +39,7 @@ const SALAS = [
   { id: 'cafe', color: '#fb7185', nombre: 'Café', corto: 'Café', tecla: '5', icono: '<path d="M4 9h13v6a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.8 2.8 0 0 1 0 5.6H17"/><path d="M8 3.5c0 1-1 1.4-1 2.4M12 3.5c0 1-1 1.4-1 2.4"/>' },
   { id: 'disenadores', color: '#f472b6', nombre: 'Sala de diseñadores', corto: 'Diseño', tecla: '6', icono: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/>' },
   { id: 'musical', color: '#c084fc', nombre: 'Sala musical', corto: 'Musical', tecla: '7', icono: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
+  { id: 'terraza', color: '#fbbf24', nombre: 'Terraza con vistas a Valencia', corto: 'Terraza', tecla: '8', icono: '<path d="M3 19h18M5 19v-5h14v5M7 14a5 5 0 0 1 10 0M12 4v2M5.7 6.7l1.4 1.4M18.3 6.7l-1.4 1.4"/>' },
 ];
 
 const ICONO_PASEO = '<circle cx="6" cy="19" r="2.6"/><circle cx="18" cy="5" r="2.6"/><path d="M8.2 17.4C12 14 12 10 15.8 6.6" stroke-dasharray="3 3"/>';
@@ -961,7 +962,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
 
   /* ----- Dock inferior de salas + paseo automático ----- */
   const navSalas = el('nav', 'oz-panel oz-rooms oz-dock');
-  navSalas.setAttribute('aria-label', 'Salas de la oficina (teclas 1 a 7) y paseo automático (tecla P)');
+  navSalas.setAttribute('aria-label', 'Salas de la oficina (teclas 1 a 8) y paseo automático (tecla P)');
   navSalas.append(el('p', 'oz-rooms-title oz-sr-only', 'Salas'));
 
   let paseoActivo = false;
@@ -989,6 +990,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
       if (id === sala.id) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
     });
+    creditosVistas.hidden = sala.id !== 'terraza';
     if (paseoActivo) fijarPaseo(false, true);
     if (typeof onTeletransporte === 'function') onTeletransporte(sala.id);
   }
@@ -1008,7 +1010,13 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
 
   btnPaseo.addEventListener('click', () => fijarPaseo(!paseoActivo, true));
   navSalas.append(btnPaseo);
-  raiz.append(navSalas);
+  const creditosVistas = el('a', 'oz-view-credits', 'Fotos y licencias de las vistas');
+  creditosVistas.href = './valencia/creditos.html';
+  creditosVistas.target = '_blank';
+  creditosVistas.rel = 'noopener noreferrer';
+  creditosVistas.hidden = true;
+  creditosVistas.setAttribute('aria-label', 'Créditos de las fotografías de Valencia');
+  raiz.append(navSalas, creditosVistas);
 
   /* ----- Panel de agentes ----- */
   const panelAgentes = el('aside', 'oz-panel oz-agents');
