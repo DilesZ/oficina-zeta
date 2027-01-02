@@ -1,6 +1,8 @@
 # Personajes PBR gratuitos
 
-Este flujo crea dos NPC adultos para Oficina Zeta con Blender y MPFB, sin servicios de pago ni créditos. Los dos GLB listos para Three.js están en `production-snapshot/models/agents/pbr/`; se asignan con una selección estable por ID y una variación sutil de altura. La oficina conserva los colores PBR originales de piel, pelo y ropa para no oscurecer ni teñir las texturas.
+Estos modelos fueron un prototipo gratuito. La oficina volvió a usar las chicas anime originales, con un GLB animado por agente en `production-snapshot/models/agents/`. Los GLB PBR de `production-snapshot/models/agents/pbr/` quedan sin uso en la escena.
+
+El flujo de Blender y MPFB que sigue documentado aquí permite regenerar esos prototipos sin servicios de pago ni créditos.
 
 ## Construcción
 
