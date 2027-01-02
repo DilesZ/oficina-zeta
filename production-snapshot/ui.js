@@ -31,6 +31,7 @@
 import { cuentaAtras } from './cuenta-atras.js';
 import { normalizarTokens, fmtMillones, fmtFechaTokens } from './tokens.js';
 import { animeDeAgente } from './anime.js';
+import { CATALOGO_CONSTRUCCION } from './construccion-catalogo.js';
 
 const SALAS = [
   { id: 'entrada', color: '#f59e0b', nombre: 'Entrada', corto: 'Entrada', tecla: '1', icono: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><path d="M12.5 12h.01"/>' },
@@ -546,7 +547,7 @@ function firmaSinVolatil(valor) {
     clave === 'antiguedadSeg' ? undefined : v);
 }
 
-export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPaseo } = {}) {
+export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPaseo, onConstruccion } = {}) {
   if (!contenedor) throw new Error('montarUI: falta el contenedor');
   let datos = estado || {};
   let agentes = Array.isArray(datos.agentes) ? datos.agentes : [];
@@ -1109,6 +1110,108 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
 
   btnPaseo.addEventListener('click', () => fijarPaseo(!paseoActivo, true));
   navSalas.append(btnPaseo);
+
+  /* ----- Modo construcción ----- */
+  let categoriaConstruccion = 'muebles';
+  let estadoConstruccion = { activo: false, itemId: null, objetoId: null, cantidad: 0 };
+  const btnConstruir = el('button', 'oz-room-btn oz-build-toggle');
+  btnConstruir.type = 'button';
+  btnConstruir.setAttribute('aria-label', 'Abrir modo construcción (tecla B)');
+  btnConstruir.setAttribute('aria-pressed', 'false');
+  btnConstruir.title = 'Modo construcción (B)';
+  btnConstruir.style.setProperty('--oz-sala', '#f59e0b');
+  btnConstruir.append(iconoSVG('<path d="m14 7 3 3M5 19l4.5-1 9.8-9.8a2.1 2.1 0 0 0-3-3L6.5 15z"/><path d="M4 21h16"/>'),
+    el('span', 'oz-dock-label', 'Construir'), el('kbd', 'oz-kbd oz-dock-kbd', 'B'));
+  navSalas.append(btnConstruir);
+
+  const panelConstruccion = el('section', 'oz-build-panel oz-panel');
+  panelConstruccion.hidden = true;
+  panelConstruccion.setAttribute('aria-label', 'Modo construcción de la oficina');
+  const cabeceraBuild = el('header', 'oz-build-head');
+  const tituloBuild = el('div', 'oz-build-title');
+  tituloBuild.append(el('strong', null, 'Modo construcción'), el('span', null, 'Coloca y mueve objetos 3D'));
+  const cerrarBuild = el('button', 'oz-build-close', '×');
+  cerrarBuild.type = 'button'; cerrarBuild.setAttribute('aria-label', 'Cerrar modo construcción');
+  cabeceraBuild.append(tituloBuild, cerrarBuild);
+  const ayudaBuild = el('p', 'oz-build-help', 'Elige un objeto y haz clic en el suelo para colocarlo.');
+  const tabsBuild = el('div', 'oz-build-tabs');
+  const listaBuild = el('div', 'oz-build-list');
+  const estadoBuild = el('p', 'oz-build-status', '0 objetos en esta oficina');
+  const accionesBuild = el('div', 'oz-build-actions');
+  const botonBuild = (texto, etiqueta, accion, clase = '') => {
+    const b = el('button', `oz-build-action ${clase}`, texto);
+    b.type = 'button'; b.setAttribute('aria-label', etiqueta);
+    b.addEventListener('click', () => enviarConstruccion(accion));
+    return b;
+  };
+  const editarBuild = botonBuild('Mover', 'Seleccionar y mover objetos', { tipo: 'editar' });
+  const girarBuild = botonBuild('Girar ↻', 'Girar el objeto seleccionado', { tipo: 'girar' });
+  const duplicarBuild = botonBuild('Duplicar', 'Duplicar el objeto seleccionado', { tipo: 'duplicar' });
+  const eliminarBuild = botonBuild('Eliminar', 'Eliminar el objeto seleccionado', { tipo: 'eliminar' }, 'oz-build-delete');
+  accionesBuild.append(editarBuild, girarBuild, duplicarBuild, eliminarBuild);
+  panelConstruccion.append(cabeceraBuild, ayudaBuild, tabsBuild, listaBuild, estadoBuild, accionesBuild);
+
+  function dibujarCatalogoConstruccion() {
+    if (listaBuild.dataset.categoria === categoriaConstruccion) {
+      tabsBuild.querySelectorAll('.oz-build-tab').forEach(tab => {
+        const activa = tab.dataset.categoria === categoriaConstruccion;
+        tab.classList.toggle('is-active', activa); tab.setAttribute('aria-pressed', String(activa));
+      });
+      listaBuild.querySelectorAll('.oz-build-item').forEach(item => item.classList.toggle('is-selected', item.dataset.objeto === estadoConstruccion.itemId));
+      return;
+    }
+    tabsBuild.replaceChildren(); listaBuild.replaceChildren();
+    listaBuild.dataset.categoria = categoriaConstruccion;
+    for (const [id, nombre] of [['muebles', 'Muebles'], ['biblioteca', 'Biblioteca 3D']]) {
+      const tab = el('button', 'oz-build-tab', nombre);
+      tab.type = 'button'; tab.dataset.categoria = id;
+      tab.setAttribute('aria-pressed', String(categoriaConstruccion === id));
+      if (categoriaConstruccion === id) tab.classList.add('is-active');
+      tab.addEventListener('click', () => { categoriaConstruccion = id; dibujarCatalogoConstruccion(); });
+      tabsBuild.append(tab);
+    }
+    for (const objeto of CATALOGO_CONSTRUCCION.filter(x => x.categoria === categoriaConstruccion)) {
+      const item = el('button', 'oz-build-item');
+      item.type = 'button'; item.dataset.objeto = objeto.id;
+      item.setAttribute('aria-label', `Colocar ${objeto.nombre}`);
+      if (estadoConstruccion.itemId === objeto.id) item.classList.add('is-selected');
+      item.append(el('span', 'oz-build-item-icon', objeto.icono), el('span', 'oz-build-item-name', objeto.nombre));
+      item.addEventListener('click', () => enviarConstruccion({ tipo: 'objeto', id: objeto.id }));
+      listaBuild.append(item);
+    }
+  }
+  function reflejarConstruccion(estado) {
+    if (estado && typeof estado === 'object') estadoConstruccion = { ...estadoConstruccion, ...estado };
+    panelConstruccion.hidden = !estadoConstruccion.activo;
+    btnConstruir.classList.toggle('is-active', estadoConstruccion.activo);
+    btnConstruir.setAttribute('aria-pressed', String(estadoConstruccion.activo));
+    btnConstruir.setAttribute('aria-label', estadoConstruccion.activo
+      ? 'Cerrar modo construcción (tecla B)' : 'Abrir modo construcción (tecla B)');
+    const item = CATALOGO_CONSTRUCCION.find(x => x.id === estadoConstruccion.itemId);
+    ayudaBuild.textContent = item
+      ? `Coloca: ${item.nombre}. Haz clic en el suelo; Q/E giran la pieza.`
+      : estadoConstruccion.objetoId
+        ? 'Arrastra el objeto para moverlo. Q/E giran; Supr lo elimina.'
+        : 'Elige una pieza para colocarla o pulsa Mover y arrastra un objeto existente.';
+    estadoBuild.textContent = `${estadoConstruccion.cantidad || 0} objetos · guardados en este navegador`;
+    duplicarBuild.disabled = !estadoConstruccion.objetoId;
+    eliminarBuild.disabled = !estadoConstruccion.objetoId;
+    girarBuild.disabled = !estadoConstruccion.objetoId && !estadoConstruccion.itemId;
+    dibujarCatalogoConstruccion();
+  }
+  function enviarConstruccion(accion) {
+    const nuevo = typeof onConstruccion === 'function' ? onConstruccion(accion) : null;
+    if (nuevo) reflejarConstruccion(nuevo);
+  }
+  const alternarConstruccion = () => {
+    if (!estadoConstruccion.activo && paseoActivo) fijarPaseo(false, true);
+    enviarConstruccion({ tipo: 'modo', activo: !estadoConstruccion.activo });
+  };
+  btnConstruir.addEventListener('click', alternarConstruccion);
+  cerrarBuild.addEventListener('click', () => enviarConstruccion({ tipo: 'modo', activo: false }));
+  dibujarCatalogoConstruccion();
+  raiz.append(panelConstruccion);
+
   const creditosVistas = el('a', 'oz-view-credits', 'Ciudad 3D · © OSM / IGN-PNOA');
   creditosVistas.href = './valencia/creditos.html';
   creditosVistas.target = '_blank';
@@ -1653,7 +1756,8 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
     const tecla = evento.key.toLowerCase();
     const sala = SALAS.find((x) => x.tecla === evento.key);
     if (sala) { irASala(sala); return; }
-    if (tecla === 'p') fijarPaseo(!paseoActivo, true);
+    if (tecla === 'b') alternarConstruccion();
+    else if (tecla === 'p') fijarPaseo(!paseoActivo, true);
     else if (tecla === 'l') fijarAgentes(cuerpoAgentes.hidden);
     else if (tecla === 'i') fijarPanel(panelDetalle.hidden);
     else if (tecla === 'h' || evento.key === '?') {
@@ -1751,6 +1855,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
     abrirFicha,
     cerrarFicha,
     actualizarEstado,
+    actualizarConstruccion: reflejarConstruccion,
     // Extra opcional: retira la UI y sus escuchas si se remonta la escena.
     destruir() {
       clearInterval(temporizadorCuenta);

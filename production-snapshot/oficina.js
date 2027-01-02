@@ -22,6 +22,7 @@ import { cabezaAnime, torsoAnime, brazoAnime, piernaAnime, materialAnime } from 
 import { crearVRM, estadoVRM } from './vrm-modelo.js';
 import { crearPost, marcarBloom } from './post.js';
 import { crearExteriorValencia } from './valencia-3d.js';
+import { CATALOGO_CONSTRUCCION } from './construccion-catalogo.js';
 
 const PALETA = ['#e11d48', '#7c3aed', '#0891b2', '#059669', '#d97706', '#2563eb', '#db2777', '#65a30d',
   '#0d9488', '#9333ea', '#ea580c', '#0284c7', '#dc2626', '#16a34a', '#ca8a04', '#4f46e5'];
@@ -701,7 +702,7 @@ const SALAS = {
   'terraza': { pos: [-18.1, -22.1], yaw: 0, pitch: -0.12 },
 };
 
-export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado = null } = {}) {
+export function iniciarOficina({ canvas, estado, onSeleccion, onConstruccionCambio, avatarSeleccionado = null } = {}) {
   estado = estado || {};
   const ROSTER = new Set(['zeta','graficos-3d','curriculo','qa','musica','datos','interfaz','publicacion','zona-medio','zona-ingles','personajes','dominio','rendimiento','accesibilidad','game-feel','eso','orquestador']);
   const soloRoster = lista => (lista || []).filter(a => ROSTER.has(a.id)).sort((a, b) => (a.mesa ?? 99) - (b.mesa ?? 99));
@@ -1499,6 +1500,220 @@ export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado
     }
     return solicitud;
   }
+
+  // ----- modo construcción: catálogo 3D, movimiento directo y guardado local -----
+  const OBJETOS_GUARDADOS = 'oficina-zeta-construccion-v1';
+  const catalogoConstruccion = new Map(CATALOGO_CONSTRUCCION.map(item => [item.id, item]));
+  const objetosConstruidos = [];
+  let modoConstruccion = false, tipoConstruccion = null, objetoConstruccion = null;
+  let previsualizacionConstruccion = null, generacionPreview = 0, mueblePulsado = null;
+  let desplazandoMueble = false, offsetMueble = { x: 0, z: 0 }, cajaSeleccion = null;
+  let secuenciaObjeto = 0;
+  const estadoConstruccion = () => ({
+    activo: modoConstruccion, itemId: tipoConstruccion?.id || null,
+    objetoId: objetoConstruccion?.id || null, cantidad: objetosConstruidos.length,
+  });
+  const avisarConstruccion = () => { try { onConstruccionCambio?.(estadoConstruccion()); } catch {} };
+  function guardarConstruccion() {
+    try {
+      localStorage.setItem(OBJETOS_GUARDADOS, JSON.stringify(objetosConstruidos.map(obj => ({
+        id: obj.id, itemId: obj.itemId, x: obj.x, z: obj.z, yaw: obj.yaw,
+      }))));
+    } catch { /* el modo sigue funcionando aunque el navegador no permita guardar */ }
+  }
+  function liberarVisual(root) {
+    if (!root) return;
+    const geometries = new Set(), materials = new Set();
+    root.traverse(obj => {
+      if (obj.geometry) geometries.add(obj.geometry);
+      for (const mat of Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : []) materials.add(mat);
+    });
+    geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());
+  }
+  function cajaObjeto(parent, w, h, d, x, y, z, color, fantasma, roughness = 0.74) {
+    const material = new THREE.MeshStandardMaterial({ color, roughness, transparent: fantasma, opacity: fantasma ? 0.52 : 1, depthWrite: !fantasma });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.position.set(x, y, z); mesh.castShadow = sombras && !fantasma; mesh.receiveShadow = sombras;
+    parent.add(mesh); return mesh;
+  }
+  function cilindroObjeto(parent, r1, r2, h, x, y, z, color, fantasma) {
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.48, metalness: color === '#292a31' ? 0.55 : 0, transparent: fantasma, opacity: fantasma ? 0.52 : 1, depthWrite: !fantasma });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 14), material);
+    mesh.position.set(x, y, z); mesh.castShadow = sombras && !fantasma; mesh.receiveShadow = sombras;
+    parent.add(mesh); return mesh;
+  }
+  function fabricarMueble(id, fantasma = false) {
+    const root = new THREE.Group();
+    const tela = fantasma ? '#90a5ef' : '#596bb4';
+    const telaClara = fantasma ? '#b7c8ff' : '#7888ce';
+    const maderaMueble = fantasma ? '#c4b5fd' : '#8b6348';
+    if (id === 'sofa' || id === 'butaca') {
+      const escala = id === 'butaca' ? 0.58 : 1;
+      const ancho = 2.0 * escala, fondo = 0.86 * escala;
+      for (const dx of [-ancho * 0.42, ancho * 0.42]) for (const dz of [-fondo * 0.36, fondo * 0.36])
+        cilindroObjeto(root, 0.045 * escala, 0.055 * escala, 0.28 * escala, dx, 0.14 * escala, dz, maderaMueble, fantasma);
+      cajaObjeto(root, ancho, 0.34 * escala, fondo, 0, 0.42 * escala, 0, tela, fantasma);
+      cajaObjeto(root, ancho * 0.9, 0.18 * escala, fondo * 0.7, 0, 0.66 * escala, 0.04 * escala, telaClara, fantasma);
+      cajaObjeto(root, ancho, 0.72 * escala, 0.2 * escala, 0, 0.83 * escala, -fondo * 0.39, tela, fantasma);
+      for (const dx of [-1, 1]) {
+        cajaObjeto(root, 0.22 * escala, 0.62 * escala, fondo, dx * ancho * 0.52, 0.63 * escala, 0, tela, fantasma);
+        cajaObjeto(root, 0.035 * escala, 0.38 * escala, 0.025 * escala, dx * ancho * 0.52, 0.8 * escala, 0, telaClara, fantasma);
+      }
+      if (id === 'sofa') for (const dx of [-0.48, 0.48])
+        cajaObjeto(root, 0.75, 0.13, 0.56, dx, 0.78, 0.02, telaClara, fantasma);
+    } else if (id === 'mesa-centro') {
+      cajaObjeto(root, 1.15, 0.12, 0.68, 0, 0.48, 0, fantasma ? '#d3c4ff' : '#b88759', fantasma, 0.42);
+      for (const x of [-0.45, 0.45]) for (const z of [-0.24, 0.24])
+        cajaObjeto(root, 0.07, 0.43, 0.07, x, 0.23, z, maderaMueble, fantasma);
+    } else if (id === 'lampara') {
+      cilindroObjeto(root, 0.2, 0.24, 0.08, 0, 0.04, 0, fantasma ? '#fbbf24' : '#292a31', fantasma);
+      cilindroObjeto(root, 0.025, 0.025, 1.42, 0, 0.78, 0, fantasma ? '#fde68a' : '#41434c', fantasma);
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.34, 24, 1, true),
+        new THREE.MeshStandardMaterial({ color: fantasma ? '#fef3c7' : '#f6d794', side: THREE.DoubleSide, roughness: 0.48, transparent: fantasma, opacity: fantasma ? 0.52 : 1, depthWrite: !fantasma }));
+      shade.position.y = 1.58; root.add(shade);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: fantasma, opacity: fantasma ? 0.52 : 1 }));
+      bulb.position.y = 1.42; root.add(bulb);
+    } else if (id === 'maceta') {
+      cilindroObjeto(root, 0.26, 0.2, 0.42, 0, 0.21, 0, fantasma ? '#d9b8a2' : '#986e53', fantasma);
+      cilindroObjeto(root, 0.22, 0.22, 0.05, 0, 0.44, 0, fantasma ? '#806c5d' : '#594537', fantasma);
+      const verde1 = fantasma ? '#6ee7b7' : '#3f8968', verde2 = fantasma ? '#a7f3d0' : '#6da479';
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * Math.PI * 2, largo = 0.42 + (i % 3) * 0.1;
+        const hoja = new THREE.Mesh(new THREE.ConeGeometry(0.1 + (i % 2) * 0.035, largo, 8),
+          new THREE.MeshStandardMaterial({ color: i % 2 ? verde1 : verde2, roughness: 0.84, transparent: fantasma, opacity: fantasma ? 0.52 : 1, depthWrite: !fantasma }));
+        hoja.position.set(Math.cos(a) * 0.16, 0.56 + largo * 0.36, Math.sin(a) * 0.16);
+        hoja.rotation.z = Math.cos(a) * 0.45; hoja.rotation.x = Math.sin(a) * 0.45; root.add(hoja);
+      }
+      cilindroObjeto(root, 0.075, 0.1, 0.64, 0, 0.76, 0, verde2, fantasma);
+    } else if (id === 'banco') {
+      cajaObjeto(root, 1.45, 0.12, 0.62, 0, 0.49, 0, fantasma ? '#c4b5fd' : '#a77c52', fantasma);
+      cajaObjeto(root, 1.45, 0.54, 0.12, 0, 0.78, -0.25, fantasma ? '#c4b5fd' : '#a77c52', fantasma);
+      for (const x of [-0.58, 0.58]) cajaObjeto(root, 0.06, 0.46, 0.52, x, 0.23, 0, fantasma ? '#9ca3af' : '#292a31', fantasma);
+    }
+    return root;
+  }
+  async function fabricarObjetoVisual(def, fantasma = false) {
+    if (!def.modelo) return fabricarMueble(def.id, fantasma);
+    const gltf = await cargarGltfAgente(def.modelo);
+    const root = new THREE.Group();
+    const modelo = clonarEsqueleto(gltf.scene);
+    const bounds = new THREE.Box3().setFromObject(modelo);
+    const altoOriginal = Math.max(0.001, bounds.max.y - bounds.min.y);
+    const escala = (def.alto || 1.72) / altoOriginal;
+    modelo.scale.setScalar(escala);
+    modelo.position.y = -bounds.min.y * escala;
+    if (!def.modelo.includes('/models/agents/pbr/')) modelo.rotation.y = Math.PI;
+    modelo.traverse(obj => {
+      if (!obj.isMesh) return;
+      obj.castShadow = sombras && !fantasma; obj.receiveShadow = sombras;
+      obj.material = (Array.isArray(obj.material) ? obj.material : [obj.material]).map(original => {
+        const material = original.clone();
+        if (fantasma) { material.transparent = true; material.opacity = 0.5; material.depthWrite = false; material.needsUpdate = true; }
+        return material;
+      });
+      if (obj.material.length === 1) obj.material = obj.material[0];
+    });
+    root.add(modelo);
+    return root;
+  }
+  function actualizarColisionObjeto(obj) {
+    const ancho = obj.def.ancho || 0.62, fondo = obj.def.fondo || 0.62;
+    const cuarto = Math.round(obj.yaw / (Math.PI / 2));
+    const cambiaEjes = Math.abs(cuarto % 2) === 1;
+    const hw = (cambiaEjes ? fondo : ancho) / 2, hd = (cambiaEjes ? ancho : fondo) / 2;
+    if (!obj.colision) { obj.colision = { x0: 0, x1: 0, z0: 0, z1: 0, altura: obj.def.alto || 1.8, objetoId: obj.id }; colisiones.push(obj.colision); }
+    Object.assign(obj.colision, { x0: obj.x - hw, x1: obj.x + hw, z0: obj.z - hd, z1: obj.z + hd, altura: obj.def.alto || 1.8 });
+  }
+  function moverObjeto(obj, x, z, guardar = false) {
+    obj.x = x; obj.z = z; obj.root.position.set(x, 0, z);
+    actualizarColisionObjeto(obj); cajaSeleccion?.update();
+    if (guardar) guardarConstruccion();
+  }
+  function dibujarSeleccion(obj) {
+    objetoConstruccion = obj || null;
+    if (cajaSeleccion) { scene.remove(cajaSeleccion); cajaSeleccion.geometry.dispose(); cajaSeleccion.material.dispose(); cajaSeleccion = null; }
+    if (obj) { cajaSeleccion = new THREE.BoxHelper(obj.root, '#22d3ee'); scene.add(cajaSeleccion); }
+    avisarConstruccion();
+  }
+  function quitarPreview() {
+    generacionPreview++;
+    if (!previsualizacionConstruccion) return;
+    scene.remove(previsualizacionConstruccion); liberarVisual(previsualizacionConstruccion); previsualizacionConstruccion = null;
+  }
+  function prepararPreview(def) {
+    quitarPreview();
+    if (!def) return;
+    const generacion = generacionPreview;
+    fabricarObjetoVisual(def, true).then(root => {
+      if (destruido || generacion !== generacionPreview || !modoConstruccion || tipoConstruccion?.id !== def.id) { liberarVisual(root); return; }
+      previsualizacionConstruccion = root; root.visible = false; scene.add(root);
+    }).catch(error => console.warn('[construcción] modelo no disponible:', def.nombre, error));
+  }
+  function validarPosicionConstruccion(x, z) {
+    const sx = Math.round(x * 4) / 4, sz = Math.round(z * 4) / 4;
+    const oficina = sx >= -23.4 && sx <= 23.4 && sz >= -15.25 && sz <= 15.25;
+    const terraza = sx >= -23.45 && sx <= -12.55 && sz >= -27.65 && sz <= -16.35;
+    return { x: sx, z: sz, valida: oficina || terraza };
+  }
+  function colocarObjeto(def, x, z, yaw = 0, id = null, guardar = true) {
+    const registro = { id: id || `mueble-${Date.now().toString(36)}-${(++secuenciaObjeto).toString(36)}`, itemId: def.id, def, x, z, yaw, root: null, colision: null };
+    return fabricarObjetoVisual(def, false).then(root => {
+      if (destruido) { liberarVisual(root); return null; }
+      registro.root = root; root.position.set(x, 0, z); root.rotation.y = yaw;
+      root.userData.construccion = registro;
+      scene.add(root); objetosConstruidos.push(registro); actualizarColisionObjeto(registro);
+      if (guardar) guardarConstruccion();
+      avisarConstruccion(); return registro;
+    }).catch(error => { console.warn('[construcción] no se pudo colocar:', def.nombre, error); return null; });
+  }
+  function seleccionarTipoConstruccion(id) {
+    tipoConstruccion = catalogoConstruccion.get(id) || null;
+    dibujarSeleccion(null); quitarPreview(); prepararPreview(tipoConstruccion); avisarConstruccion();
+  }
+  function fijarModoConstruccion(activo) {
+    modoConstruccion = !!activo; transicion = null; paseoAuto = false; teclas.clear();
+    if (!modoConstruccion) { tipoConstruccion = null; dibujarSeleccion(null); quitarPreview(); }
+    else prepararPreview(tipoConstruccion);
+    avisarConstruccion(); return estadoConstruccion();
+  }
+  function ejecutarConstruccion(accion = {}) {
+    if (accion.tipo === 'modo') return fijarModoConstruccion(accion.activo);
+    if (accion.tipo === 'objeto') { if (!modoConstruccion) fijarModoConstruccion(true); seleccionarTipoConstruccion(accion.id); }
+    else if (accion.tipo === 'editar') seleccionarTipoConstruccion(null);
+    else if (accion.tipo === 'girar') {
+      const destino = objetoConstruccion?.root || previsualizacionConstruccion;
+      if (destino) {
+        destino.rotation.y += Math.PI / 4 * (accion.sentido < 0 ? -1 : 1);
+        if (objetoConstruccion) { objetoConstruccion.yaw = destino.rotation.y; actualizarColisionObjeto(objetoConstruccion); guardarConstruccion(); cajaSeleccion?.update(); }
+      }
+    } else if (accion.tipo === 'duplicar' && objetoConstruccion) {
+      const punto = validarPosicionConstruccion(objetoConstruccion.x + 0.75, objetoConstruccion.z + 0.5);
+      if (punto.valida) colocarObjeto(objetoConstruccion.def, punto.x, punto.z, objetoConstruccion.yaw);
+    } else if (accion.tipo === 'eliminar' && objetoConstruccion) eliminarObjetoConstruccion(objetoConstruccion);
+    avisarConstruccion(); return estadoConstruccion();
+  }
+  function eliminarObjetoConstruccion(obj) {
+    if (!obj) return;
+    const indice = objetosConstruidos.indexOf(obj); if (indice < 0) return;
+    objetosConstruidos.splice(indice, 1); scene.remove(obj.root);
+    const ci = colisiones.indexOf(obj.colision); if (ci >= 0) colisiones.splice(ci, 1);
+    liberarVisual(obj.root); if (objetoConstruccion === obj) dibujarSeleccion(null);
+    guardarConstruccion(); avisarConstruccion();
+  }
+  async function cargarConstruccionGuardada() {
+    let guardados = [];
+    try { guardados = JSON.parse(localStorage.getItem(OBJETOS_GUARDADOS) || '[]'); } catch { return; }
+    if (!Array.isArray(guardados)) return;
+    for (const item of guardados.slice(0, 100)) {
+      const def = catalogoConstruccion.get(item?.itemId), pos = validarPosicionConstruccion(Number(item?.x), Number(item?.z));
+      if (!def || !pos.valida) continue;
+      await colocarObjeto(def, pos.x, pos.z, Number(item.yaw) || 0, String(item.id || ''), false);
+      if (destruido) return;
+    }
+    avisarConstruccion();
+  }
+  cargarConstruccionGuardada();
+
   const colaModelosAgentes = [];
   let cargasModelosAgentes = 0;
   const maxCargasModelosAgentes = esTactil ? 2 : 4;
@@ -2029,10 +2244,48 @@ export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado
 
   // ----- entrada: teclado, arrastrar para mirar, clic para seleccionar -----
   const raycaster = new THREE.Raycaster();
+  const planoSueloConstruccion = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   let arrastre = null;
+  function rayDesdeEvento(e) {
+    const rect = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+  }
+  function puntoSueloConstruccion(e) {
+    rayDesdeEvento(e);
+    const punto = raycaster.ray.intersectPlane(planoSueloConstruccion, new THREE.Vector3());
+    if (!punto) return null;
+    return validarPosicionConstruccion(punto.x, punto.z);
+  }
+  function objetoConstruccionBajoPuntero(e) {
+    rayDesdeEvento(e);
+    const golpes = raycaster.intersectObjects(objetosConstruidos.map(obj => obj.root), true);
+    for (const golpe of golpes) {
+      let nodo = golpe.object;
+      while (nodo && !nodo.userData?.construccion) nodo = nodo.parent;
+      if (nodo?.userData?.construccion) return nodo.userData.construccion;
+    }
+    return null;
+  }
+  function moverPreviewConstruccion(e) {
+    if (!previsualizacionConstruccion) return;
+    const punto = puntoSueloConstruccion(e);
+    previsualizacionConstruccion.visible = !!punto?.valida;
+    if (punto?.valida) previsualizacionConstruccion.position.set(punto.x, 0.015, punto.z);
+  }
   const alPulsarTecla = e => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
     if (e.code.startsWith('Arrow')) e.preventDefault();
+    if (modoConstruccion) {
+      if (e.code === 'KeyQ' && !e.repeat) { e.preventDefault(); ejecutarConstruccion({ tipo: 'girar', sentido: -1 }); return; }
+      if (e.code === 'KeyE' && !e.repeat) { e.preventDefault(); ejecutarConstruccion({ tipo: 'girar', sentido: 1 }); return; }
+      if ((e.code === 'Delete' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); ejecutarConstruccion({ tipo: 'eliminar' }); return; }
+      if (e.code === 'Escape' && !e.repeat) {
+        e.preventDefault();
+        if (tipoConstruccion) seleccionarTipoConstruccion(null); else fijarModoConstruccion(false);
+        return;
+      }
+    }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { avatarPropio.sentado = false; saltar(); } }
     if (e.code === 'KeyE' && !e.repeat) { avatarPropio.sentado = false; avatarPropio.saludandoHasta = performance.now() + 2200; }
     if (e.code === 'KeyC' && !e.repeat) avatarPropio.sentado = !avatarPropio.sentado;
@@ -2063,6 +2316,16 @@ export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado
     }
     if (punteros.size > 2) return;
     arrastre = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), movido: 0 };
+    mueblePulsado = null; desplazandoMueble = false;
+    if (modoConstruccion && tipoConstruccion) moverPreviewConstruccion(e);
+    else if (modoConstruccion) {
+      const mueble = objetoConstruccionBajoPuntero(e);
+      if (mueble) {
+        mueblePulsado = mueble; dibujarSeleccion(mueble);
+        const punto = puntoSueloConstruccion(e);
+        if (punto) offsetMueble = { x: mueble.x - punto.x, z: mueble.z - punto.z };
+      }
+    }
   };
   const alMover = e => {
     if (punteros.has(e.pointerId)) punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2078,6 +2341,15 @@ export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado
     arrastre.x = e.clientX; arrastre.y = e.clientY;
     arrastre.movido += Math.abs(dx) + Math.abs(dy);
     if (arrastre.movido > 6) { cancelarPaseo(); transicion = null; }
+    if (modoConstruccion && tipoConstruccion) { moverPreviewConstruccion(e); return; }
+    if (modoConstruccion && mueblePulsado) {
+      if (arrastre.movido > 6) {
+        desplazandoMueble = true;
+        const punto = puntoSueloConstruccion(e);
+        if (punto?.valida) moverObjeto(mueblePulsado, punto.x + offsetMueble.x, punto.z + offsetMueble.z);
+      }
+      return;
+    }
     jugador.yaw -= dx * 0.0034;
     jugador.pitch = clamp(jugador.pitch - dy * 0.0034, -0.85, 0.6);
   };
@@ -2085,8 +2357,21 @@ export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado
     punteros.delete(e.pointerId);
     if (punteros.size < 2) pellizco = null;
     if (!arrastre || e.pointerId !== arrastre.id) return;
-    const fueClic = arrastre.movido < 7 && performance.now() - arrastre.t < 500;
+    const gesto = arrastre;
+    const fueClic = gesto.movido < 7 && performance.now() - gesto.t < 500;
     arrastre = null;
+    if (modoConstruccion) {
+      if (tipoConstruccion && fueClic) {
+        const punto = puntoSueloConstruccion(e);
+        if (punto?.valida) colocarObjeto(tipoConstruccion, punto.x, punto.z, previsualizacionConstruccion?.rotation.y || 0);
+      } else if (mueblePulsado) {
+        if (desplazandoMueble) { guardarConstruccion(); avisarConstruccion(); }
+        else dibujarSeleccion(mueblePulsado);
+      } else if (fueClic && !tipoConstruccion) dibujarSeleccion(null);
+      mueblePulsado = null; desplazandoMueble = false;
+      if (tipoConstruccion) moverPreviewConstruccion(e);
+      return;
+    }
     if (!fueClic) return;
     const rect = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
@@ -2114,6 +2399,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado
     if (e) punteros.delete(e.pointerId);
     if (punteros.size < 2) pellizco = null;
     arrastre = null;
+    mueblePulsado = null; desplazandoMueble = false;
   };
   const sinMenu = e => e.preventDefault();
   const alRueda = e => { // zoom de la cámara en tercera persona
@@ -2730,9 +3016,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado
     pos: [jugador.pos.x, jugador.pos.z], yaw: jugador.yaw,
     sala: salaActual(), personas: personasVivas.size, altura: jugador.altura, enSuelo: jugador.enSuelo,
     proyectores: proyectores.map(q => [q.id, q.apertura]), planta: [48, 32], terraza: [12, 12],
+    objetosConstruidos: objetosConstruidos.length,
     camaraDistancia: camDistSuave, camaraDistanciaObjetivo: camDistObjetivo,
     pixelRatio: ratioActual, fpsAprox, nivelLOD, webgpuDisponible, renderer: 'webgl-aces-srgb',
     avatarPropio: avatarPropio.grupo.visible, nombrePropio, vrm: estadoVRM(),
   });
-  return { teletransportar, mirarVista, setPaseoAuto, actualizarEstado, actualizarPersonas, setNombrePropio, dispose, info, saltar, alternarProyector };
+  return { teletransportar, mirarVista, setPaseoAuto, actualizarEstado, actualizarPersonas, setNombrePropio, ejecutarConstruccion, dispose, info, saltar, alternarProyector };
 }

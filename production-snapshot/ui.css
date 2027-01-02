@@ -1418,9 +1418,83 @@
   .oz-agents { max-height: calc(100dvh - 110px); }
 }
 
+/* ---------- Modo construcción ---------- */
+.oz-build-panel {
+  position: absolute;
+  z-index: 12;
+  left: max(16px, min(370px, 30vw));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 88px);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: min(348px, calc(100vw - 32px));
+  max-height: min(600px, calc(100dvh - 180px));
+  padding: 14px;
+  border-radius: 22px;
+  color: var(--oz-text);
+  animation: oz-despliega 0.22s var(--oz-ease) both;
+}
+.oz-build-panel[hidden] { display: none !important; }
+.oz-build-head { display: flex; align-items: flex-start; gap: 12px; }
+.oz-build-title { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.oz-build-title strong { font-size: 15px; letter-spacing: .01em; }
+.oz-build-title span { color: var(--oz-faint); font-size: 11.5px; }
+.oz-ui .oz-build-close {
+  min-width: 32px; min-height: 32px; width: 32px; height: 32px;
+  border: 1px solid var(--oz-border); border-radius: 10px;
+  background: var(--oz-inset); color: var(--oz-text); font-size: 22px; line-height: 1;
+}
+.oz-build-help { margin: 0; color: var(--oz-muted); font-size: 11.5px; line-height: 1.4; }
+.oz-build-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.oz-ui .oz-build-tab {
+  min-height: 36px; border: 1px solid var(--oz-border); border-radius: 11px;
+  background: var(--oz-inset); color: var(--oz-muted); font-size: 11.5px; font-weight: 750;
+}
+.oz-ui .oz-build-tab.is-active {
+  color: #fff; border-color: rgba(245, 158, 11, .65);
+  background: linear-gradient(145deg, rgba(245, 158, 11, .24), rgba(124, 58, 237, .18));
+}
+.oz-build-list {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+  min-height: 80px; max-height: min(37dvh, 330px); overflow: auto; overscroll-behavior: contain;
+  padding: 2px 3px 4px 1px;
+}
+.oz-ui .oz-build-item {
+  min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border: 1px solid rgba(167, 139, 250, .2); border-radius: 12px;
+  background: rgba(16, 14, 31, .48); color: var(--oz-text); text-align: left;
+}
+.oz-ui .oz-build-item:hover { border-color: rgba(34, 211, 238, .62); background: rgba(34, 211, 238, .1); }
+.oz-ui .oz-build-item.is-selected { border-color: #22d3ee; background: rgba(34, 211, 238, .16); box-shadow: inset 0 0 0 1px rgba(34, 211, 238, .28); }
+.oz-build-item-icon { flex: 0 0 28px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: rgba(167, 139, 250, .16); color: #fbbf24; font-size: 17px; }
+.oz-build-item-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; font-weight: 700; }
+.oz-build-status { margin: 0; color: #c4b5fd; font-size: 11px; font-variant-numeric: tabular-nums; }
+.oz-build-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.oz-ui .oz-build-action {
+  min-width: 0; min-height: 36px; padding: 5px 7px;
+  border: 1px solid var(--oz-border); border-radius: 10px;
+  background: var(--oz-inset); color: var(--oz-text); font-size: 10.5px; font-weight: 750;
+}
+.oz-ui .oz-build-action:hover:not(:disabled) { border-color: rgba(34, 211, 238, .6); background: rgba(34, 211, 238, .12); }
+.oz-ui .oz-build-action:disabled { cursor: not-allowed; opacity: .42; }
+.oz-ui .oz-build-action.oz-build-delete { color: #fda4af; }
+.oz-build-toggle.is-active { --oz-sala: #f59e0b; }
+
 /* ---------- Móvil: compacto arriba, hojas y dock abajo ---------- */
 
 @media (max-width: 760px) {
+  .oz-build-panel {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 82px);
+    width: auto;
+    max-height: 62dvh;
+    padding: 12px;
+    border-radius: 20px;
+    animation-name: oz-entra-abajo-movil;
+  }
+  .oz-build-list { max-height: 31dvh; }
+  .oz-build-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* Arriba a la derecha vive el botón de cuenta social: no taparlo. */
   .oz-topbar {
     top: max(10px, env(safe-area-inset-top));

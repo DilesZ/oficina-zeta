@@ -53,6 +53,7 @@ const oficina = iniciarOficina({
   estado,
   avatarSeleccionado,
   onSeleccion: (tipo, datos) => ui && ui.abrirFicha(tipo, datos),
+  onConstruccionCambio: datos => ui && ui.actualizarConstruccion(datos),
 });
 ui = montarUI({
   contenedor: document.getElementById('ui'),
@@ -60,6 +61,7 @@ ui = montarUI({
   onTeletransporte: sala => oficina.teletransportar(sala),
   onVista: vista => oficina.mirarVista(vista),
   onPaseo: activo => oficina.setPaseoAuto(activo),
+  onConstruccion: accion => oficina.ejecutarConstruccion(accion),
 });
 montarSocial({ contenedor: document.getElementById('ui'), oficina });
 montarDepartamentos({ contenedor: document.getElementById('ui') });
