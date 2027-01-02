@@ -1372,70 +1372,102 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   const mallaHaz = haz.construir(matHaz, false); mallaHaz.renderOrder = 3; scene.add(mallaHaz);
   // Grado, viñeta, bloom y SMAA: pase final en post.js.
 
-  // Personaje real VRM (CC0) cuando carga; hasta entonces (o si falla)
-  // se ve el procedural. El procedural queda oculto, no se dispone: es el
-  // fallback y sus geometrías son propias de cada personaje.
-  function instalarVRM(obj, def) {
+  // El procedural solo se muestra si falla el modelo real. Así no se ve un
+  // personaje de una forma mientras carga y luego otro al sustituirlo.
+  function instalarVRM(obj, def, ocultarMientrasCarga = false) {
+    if (ocultarMientrasCarga) {
+      obj.proc.visible = false;
+      if (obj.insignia) obj.insignia.visible = false;
+    }
     crearVRM(def, { sombras, movil: esTactil }).then(vrm => {
       if (obj.cancelado || destruido) { vrm.dispose(); return; }
       obj.vrm = vrm;
       obj.grupo.add(vrm.grupo);
       obj.proc.visible = false;
       if (obj.insignia) obj.insignia.visible = false;
-    }).catch(() => { /* sin VRM: se queda el procedural */ });
+    }).catch(() => {
+      if (ocultarMientrasCarga && !obj.cancelado && !destruido) {
+        obj.proc.visible = true;
+        if (obj.insignia) obj.insignia.visible = true;
+      }
+    });
   }
   const draco = new DRACOLoader(); draco.setDecoderPath('./lib/three/draco/');
   const gltfAgentes = new GLTFLoader(); gltfAgentes.setDRACOLoader(draco);
+  const colaModelosAgentes = [];
+  let cargasModelosAgentes = 0;
+  const maxCargasModelosAgentes = esTactil ? 2 : 4;
   function instalarModeloAgente(obj, def) {
     const ruta = modeloAgente(obj.datos.id);
-    if (!ruta) { instalarVRM(obj, def); return; }
-    gltfAgentes.load(ruta, gltf => {
-      if (obj.cancelado || destruido) return;
-      const modelo = gltf.scene;
-      const caja = new THREE.Box3().setFromObject(modelo);
-      const alto = Math.max(.001, caja.max.y - caja.min.y);
-      const escala = 1.78 / alto;
-      modelo.scale.setScalar(escala);
-      // Estos GLB b-MAG salen de Blender mirando a +Z. La oficina usa -Z
-      // como frente local (yaw=0 mira a la mesa), así que hay que girar el
-      // rig completo antes de reproducir sus clips.
-      modelo.rotation.y = Math.PI;
-      const baseY = -caja.min.y * escala;
-      modelo.position.y = baseY;
-      obj.rig = new Map();
-      obj.rigEuler = new THREE.Euler();
-      const registrarHueso = hueso => {
-        if (!hueso?.isBone || obj.rig.has(hueso.name)) return;
-        obj.rig.set(hueso.name, {
-          bone: hueso, base: hueso.quaternion.clone(), delta: new THREE.Quaternion(), objetivo: new THREE.Quaternion(),
-        });
+    if (!ruta) { instalarVRM(obj, def, true); return; }
+    obj.proc.visible = false;
+    if (obj.insignia) obj.insignia.visible = false;
+    colaModelosAgentes.push({ obj, def, ruta });
+  }
+  function procesarColaModelosAgentes() {
+    while (cargasModelosAgentes < maxCargasModelosAgentes && colaModelosAgentes.length) {
+      const { obj, def, ruta } = colaModelosAgentes.shift();
+      if (obj.cancelado || destruido) continue;
+      cargasModelosAgentes++;
+      const completar = () => {
+        cargasModelosAgentes--;
+        procesarColaModelosAgentes();
       };
-      modelo.traverse(m => {
-        if (m.isMesh) { m.castShadow = sombras; m.receiveShadow = sombras; }
-        registrarHueso(m);
-        if (m.isSkinnedMesh) for (const hueso of m.skeleton?.bones || []) registrarHueso(hueso);
+      gltfAgentes.load(ruta, gltf => {
+        try {
+          if (obj.cancelado || destruido) return;
+          const modelo = gltf.scene;
+          const caja = new THREE.Box3().setFromObject(modelo);
+          const alto = Math.max(.001, caja.max.y - caja.min.y);
+          const escala = 1.78 / alto;
+          modelo.scale.setScalar(escala);
+          // Estos GLB b-MAG salen de Blender mirando a +Z. La oficina usa -Z
+          // como frente local (yaw=0 mira a la mesa), así que hay que girar el
+          // rig completo antes de reproducir sus clips.
+          modelo.rotation.y = Math.PI;
+          const baseY = -caja.min.y * escala;
+          modelo.position.y = baseY;
+          obj.rig = new Map();
+          obj.rigEuler = new THREE.Euler();
+          const registrarHueso = hueso => {
+            if (!hueso?.isBone || obj.rig.has(hueso.name)) return;
+            obj.rig.set(hueso.name, {
+              bone: hueso, base: hueso.quaternion.clone(), delta: new THREE.Quaternion(), objetivo: new THREE.Quaternion(),
+            });
+          };
+          modelo.traverse(m => {
+            if (m.isMesh) { m.castShadow = sombras; m.receiveShadow = sombras; }
+            registrarHueso(m);
+            if (m.isSkinnedMesh) for (const hueso of m.skeleton?.bones || []) registrarHueso(hueso);
+          });
+          obj.modelo = modelo;
+          obj.modeloBaseY = baseY;
+          if (gltf.animations?.length) {
+            obj.modeloMixer = new THREE.AnimationMixer(modelo);
+            obj.modeloAcciones = new Map();
+            for (const clip of gltf.animations) {
+              const accion = obj.modeloMixer.clipAction(clip);
+              accion.stop();
+              obj.modeloAcciones.set(clip.name.toLowerCase(), accion);
+            }
+            const inicial = obj.modeloAcciones.get('work') || obj.modeloAcciones.get('idle');
+            if (inicial) {
+              inicial.reset(); inicial.setLoop(THREE.LoopRepeat, Infinity); inicial.fadeIn(0.35); inicial.play();
+              obj.modeloClipActual = inicial;
+            }
+          }
+          obj.grupo.add(modelo);
+          obj.proc.visible = false;
+          if (obj.vrm) { obj.vrm.dispose(); obj.vrm = null; }
+          if (obj.insignia) obj.insignia.visible = false;
+        } finally {
+          completar();
+        }
+      }, undefined, () => {
+        instalarVRM(obj, def, true);
+        completar();
       });
-      obj.modelo = modelo;
-      obj.modeloBaseY = baseY;
-      if (gltf.animations?.length) {
-        obj.modeloMixer = new THREE.AnimationMixer(modelo);
-        obj.modeloAcciones = new Map();
-        for (const clip of gltf.animations) {
-          const accion = obj.modeloMixer.clipAction(clip);
-          accion.stop();
-          obj.modeloAcciones.set(clip.name.toLowerCase(), accion);
-        }
-        const inicial = obj.modeloAcciones.get('work') || obj.modeloAcciones.get('idle');
-        if (inicial) {
-          inicial.reset(); inicial.setLoop(THREE.LoopRepeat, Infinity); inicial.fadeIn(0.35); inicial.play();
-          obj.modeloClipActual = inicial;
-        }
-      }
-      obj.grupo.add(modelo);
-      obj.proc.visible = false;
-      if (obj.vrm) { obj.vrm.dispose(); obj.vrm = null; }
-      if (obj.insignia) obj.insignia.visible = false;
-    }, undefined, () => instalarVRM(obj, def));
+    }
   }
   function seleccionarClipModelo(obj, nombre, dt) {
     const siguiente = obj.modeloAcciones?.get(nombre);
@@ -1511,9 +1543,18 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       burbujaHasta: 0, proximaBurbuja: 3 + i * 2.3, velocidad: 1.55, celebraHasta: 0, proximaCelebracion: 14 + i * 3.1,
       proc, vrm: null, cancelado: false,
     };
-    instalarModeloAgente(agente, def);
     return agente;
   });
+  // Prioriza los puestos que quedan más cerca de la cámara inicial. Limitar
+  // las decodificaciones evita que 17 GLB compitan por red, memoria y CPU.
+  const [vistaX, vistaZ] = SALAS.entrada.pos;
+  const ordenCargaAgentes = agentes.slice().sort((a, b) => {
+    const da = (a.grupo.position.x - vistaX) ** 2 + (a.grupo.position.z - vistaZ) ** 2;
+    const db = (b.grupo.position.x - vistaX) ** 2 + (b.grupo.position.z - vistaZ) ** 2;
+    return da - db;
+  });
+  for (const agente of ordenCargaAgentes) instalarModeloAgente(agente, agente.def);
+  procesarColaModelosAgentes();
 
   // ----- personas humanas (presencia remota) -----
   // Avatar simple y bonito en 2 draw calls (cuerpo fusionado con color por
