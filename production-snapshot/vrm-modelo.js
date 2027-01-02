@@ -199,6 +199,17 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
       side: original.side,
     }, esCalca ? 0 : 0.16);
     mat.name = original.name;
+    if (def.nombre === 'Trunks') {
+      let nodoCara = o, esCara = false;
+      while (nodoCara && nodoCara !== raiz) {
+        if (nodoCara.name === 'Cara' || nodoCara.name.startsWith('Cara_')) { esCara = true; break; }
+        nodoCara = nodoCara.parent;
+      }
+      const nombreMat = String(original.name || '').toLowerCase();
+      if (esCara && nombreMat === 'iris') mat.color.set(def.ojos || '#2563eb');
+      if (esCara && nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb').multiplyScalar(0.58);
+      if (esCara && nombreMat === 'pelo') mat.color.set(def.pelo || '#9aa7e8');
+    }
     materialesClonados.push(mat);
     const destino = heroeV2 ? null : colorParaMaterial(original.name || '', def);
     if (destino && original.map) {
