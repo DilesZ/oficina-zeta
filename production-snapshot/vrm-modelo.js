@@ -223,6 +223,12 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
         toneMapped: false,
       });
     }
+    if (modeloAvatar && esOjoPersonal) {
+      // El glTF lleva alguna capa del iris con las normales invertidas; el
+      // material PBR conserva el detalle al dibujar ambas caras.
+      mat.side = THREE.DoubleSide;
+      mat.needsUpdate = true;
+    }
     mat.name = original.name;
     // Ojos azules y cejas lavanda de Trunks. El material se selecciona por
     // nombre dentro de la malla facial (que tiene morph targets), no por nodo.
