@@ -213,7 +213,7 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
     }
     // El sombreado toon y la orientación de caras variaban entre las capas.
     // Un material básico a dos caras conserva el color de iris en ambos ojos.
-    if (esOjoPersonal) {
+    if (esOjoPersonal && !modeloAvatar) {
       mat.dispose();
       mat = new THREE.MeshBasicMaterial({
         color: nombreMat === 'pupila'
@@ -228,10 +228,14 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
     // nombre dentro de la malla facial (que tiene morph targets), no por nodo.
     if (def.nombre === 'Trunks') {
       if (nombreMat === 'iris') mat.color.set(def.ojos || '#2563eb');
-      // iris e iris2 son dos capas de cada ojo. Mantener ambas azules evita
-      // que una capa naranja original haga que un ojo parezca de otro color.
-      if (nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb');
-      if (nombreMat === 'pupila') mat.color.set('#1e40af');
+      // iris2 conserva la sombra y pupila el centro oscuro; solo el iris base
+      // recibe el azul vivo para mantener la forma anime y el brillo del GLB.
+      if (nombreMat === 'iris2') mat.color.set('#1e40af');
+      if (nombreMat === 'pupila') mat.color.set('#101827');
+      if (modeloAvatar && esOjoPersonal) {
+        mat.vertexColors = false;
+        mat.needsUpdate = true;
+      }
       if (nombreMat === 'pelo') mat.color.set('#7869d6');
       if (modeloAvatar && nombreMat === 'pelo') mat.vertexColors = false;
     }
