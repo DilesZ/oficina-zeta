@@ -1,4 +1,4 @@
-// Oficina Zeta — oficina 3D caminable (Three.js, escena propia y fotos licenciadas de Valencia).
+// Oficina Zeta — oficina 3D caminable (Three.js, escena propia y ciudad 3D de Valencia).
 // API: iniciarOficina({canvas, estado, onSeleccion})
 //   -> {teletransportar, setPaseoAuto, actualizarEstado, actualizarPersonas,
 //       setNombrePropio, dispose, info}
@@ -20,6 +20,7 @@ import { animeDeAgente, animeDePersona, ANIME_PROPIO } from './anime.js';
 import { cabezaAnime, torsoAnime, brazoAnime, piernaAnime, materialAnime } from './anime-modelo.js';
 import { crearVRM, estadoVRM } from './vrm-modelo.js';
 import { crearPost, marcarBloom } from './post.js';
+import { crearExteriorValencia } from './valencia-3d.js';
 
 const PALETA = ['#e11d48', '#7c3aed', '#0891b2', '#059669', '#d97706', '#2563eb', '#db2777', '#65a30d',
   '#0d9488', '#9333ea', '#ea580c', '#0284c7', '#dc2626', '#16a34a', '#ca8a04', '#4f46e5'];
@@ -696,7 +697,7 @@ const SALAS = {
   'cafe': { pos: [-8.5, 3.3], yaw: Math.PI, pitch: -0.05 },
   'disenadores': { pos: [13.5, -3.1], yaw: 0, pitch: -0.05 },
   'musical': { pos: [12.5, 3.3], yaw: Math.PI, pitch: -0.05 },
-  'terraza': { pos: [-18.1, -22.1], yaw: 0, pitch: -0.03 },
+  'terraza': { pos: [-18.1, -22.1], yaw: 0, pitch: -0.12 },
 };
 
 export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
@@ -732,8 +733,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#e8e8e6');
-  scene.fog = new THREE.Fog('#e8e8e6', 55, 110);
-  const camera = new THREE.PerspectiveCamera(68, 1, 0.08, 110);
+  scene.fog = new THREE.Fog('#c5d6e5', 2400, 5200);
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.08, 5200);
   camera.rotation.order = 'YXZ';
   const post = crearPost({ renderer, scene, camera, esTactil });
   // Entorno PBR procedural (PMREM): reflejos cálidos de ventanal en metal,
@@ -894,13 +895,6 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   const PUERTA_TERRAZA_X = -18.07;
   exteriorH(-16.12, PUERTA_TERRAZA_X); exteriorH(16.12);
   muroV(-16, 16, -24.12); muroV(-16, 16, 24.12);
-  const cieloTex = texturaCielo();
-  const cielosExterior = [];
-  for (const [z, ry] of [[-16.9, 0], [16.9, Math.PI]]) {
-    const cielo = new THREE.Mesh(new THREE.PlaneGeometry(49, 3.1), new THREE.MeshBasicMaterial({ map: cieloTex, toneMapped: false }));
-    cielo.position.set(0, 1.95, z); cielo.rotation.y = ry; scene.add(cielo); cielosExterior.push(cielo);
-  }
-
   // Terraza abierta al norte: tarima, barandilla de cristal y asientos bajos.
   // El paso de 2,96 m se alinea con la puerta que cruza el muro norte.
   madera.caja(12.1, 0.16, 12.35, -18.05, -0.08, -22.15,
@@ -984,71 +978,12 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     letrero(nombre, color, -23.94, i < 4 ? 2.55 : 1.85, 3.6 + (i % 4) * 2.35, Math.PI / 2);
   });
 
-  // Fotografías reales de Valencia en los ventanales. El mosaico conserva
-  // una foto por cada paño y deja libre el hueco de la puerta a la terraza.
-  const crearAtlasVentanas = (imagenes, orden) => {
-    const ancho = Math.min(4096, renderer.capabilities.maxTextureSize || 4096);
-    const [c, x] = lienzo(ancho, Math.max(86, Math.round(ancho * 2.02 / 48.4)));
-    for (let i = 0; i < 12; i++) {
-      const img = imagenes[orden[i % orden.length]].image;
-      const px = i * c.width / 12, pw = c.width / 12, ph = c.height;
-      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-      const objetivo = pw / ph, origen = iw / ih;
-      let sx = 0, sy = 0, sw = iw, sh = ih;
-      if (origen > objetivo) { sw = ih * objetivo; sx = (iw - sw) / 2; }
-      else { sh = iw / objetivo; sy = (ih - sh) * 0.47; }
-      x.drawImage(img, sx, sy, sw, sh, px, 0, pw, ph);
-    }
-    const tex = textura(c);
-    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    return tex;
-  };
-  const crearMallaVentanas = (mapa, z, omitirPuerta = false) => {
-    const posiciones = [], uvs = [], indices = [];
-    for (let i = 0; i < 12; i++) {
-      if (omitirPuerta && i === 1) continue;
-      const centro = -22.09 + i * 4.02, ancho = 3.78, y0 = 0.86, y1 = 2.88;
-      const base = posiciones.length / 3, x0 = centro - ancho / 2, x1 = centro + ancho / 2;
-      posiciones.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z);
-      const u0 = i / 12, u1 = (i + 1) / 12;
-      uvs.push(u0, 0, u1, 0, u1, 1, u0, 1);
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(posiciones, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices); geo.computeBoundingSphere();
-    const material = new THREE.MeshBasicMaterial({ map: mapa, toneMapped: false, side: THREE.DoubleSide });
-    return new THREE.Mesh(geo, material);
-  };
-  const cargarVistasValencia = async () => {
-    const loader = new THREE.TextureLoader();
-    const rutas = ['ciudad-artes-ciencias.jpg', 'turia-agora.jpg', 'jardin-turia.jpg'];
-    const imagenes = await Promise.all(rutas.map(nombre => new Promise((resolve, reject) => {
-      loader.load('./valencia/' + nombre, resolve, undefined, reject);
-    })));
-    imagenes.forEach(foto => { foto.colorSpace = THREE.SRGBColorSpace; foto.needsUpdate = true; });
-    const ordenNorte = [0, 0, 1, 0, 2, 0, 0, 1, 0, 2, 0, 0];
-    const ordenSur = [2, 1, 2, 2, 1, 0, 2, 2, 1, 2, 0, 2];
-    const atlasNorte = crearAtlasVentanas(imagenes, ordenNorte);
-    const atlasSur = crearAtlasVentanas(imagenes, ordenSur);
-    const ventanaNorte = crearMallaVentanas(atlasNorte, -16.31, true);
-    const ventanaSur = crearMallaVentanas(atlasSur, 16.31, false);
-    ventanaNorte.renderOrder = ventanaSur.renderOrder = 1;
-    scene.add(ventanaNorte, ventanaSur);
-    cielosExterior.forEach(cielo => { cielo.visible = false; });
-
-    // Tres fondos fotográficos envuelven la terraza y forman una vista amplia.
-    const panelFoto = (texturaFoto, ancho, alto, x, y, z, ry = 0) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto),
-        new THREE.MeshBasicMaterial({ map: texturaFoto, toneMapped: false, side: THREE.DoubleSide }));
-      m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m;
-    };
-    panelFoto(imagenes[0], 12.0, 9.0, -18.05, 4.55, -28.34);
-    panelFoto(imagenes[1], 12.0, 7.96, -24.14, 4.55, -22.15, Math.PI / 2);
-    panelFoto(imagenes[2], 12.0, 7.96, -11.96, 4.55, -22.15, -Math.PI / 2);
-  };
-  cargarVistasValencia().catch(error => console.warn('[vistas] no se pudieron cargar las fotos de Valencia:', error));
+  // Ciudad 3D basada en manzanas y calles reales. El asset entra en paralelo
+  // con la oficina para que los agentes y las salas aparezcan sin esperar al mapa.
+  let exteriorValencia = null;
+  crearExteriorValencia(scene, { renderer, isDestroyed: () => destruido }).then(exterior => {
+    if (destruido) exterior?.dispose(); else exteriorValencia = exterior;
+  }).catch(error => console.warn('[ciudad 3D] no se pudo cargar Valencia:', error));
 
   // ----- paneles funcionales en el open space: tokens y proyectos en curso -----
   const pantallaTokens = crearPantallaTokens(estado.tokens);
@@ -1978,6 +1913,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   function cancelarPaseo() { paseoAuto = false; }
   function teletransportar(salaId) {
     const sala = SALAS[salaId === 'sala-proyectos' ? 'proyectos' : salaId]; if (!sala || destruido) return;
+    if (salaId === 'terraza') camDistObjetivo = 0.18;
+    else if (jugador.pos.z < -15.55) camDistObjetivo = 3.4;
     cancelarPaseo();
     transicion = {
       t: 0, dur: 0.9,
@@ -2473,6 +2410,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     raf = requestAnimationFrame(fotograma);
     const dt = Math.min(reloj.getDelta(), 0.05);
     const t = reloj.elapsedTime;
+    if (exteriorValencia) exteriorValencia.update(t);
 
     if (t > proximoPaseoAgente) lanzarPaseoAgente(t);
     for (const ag of agentes) actualizarAgente(ag, dt, t);
@@ -2631,6 +2569,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   function dispose() {
     if (destruido) return;
     destruido = true;
+    exteriorValencia?.dispose(); exteriorValencia = null;
     cancelAnimationFrame(raf);
     window.removeEventListener('keydown', alPulsarTecla);
     window.removeEventListener('keyup', alSoltarTecla);

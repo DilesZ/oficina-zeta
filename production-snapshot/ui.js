@@ -1010,12 +1010,12 @@ export function montarUI({ contenedor, estado, onTeletransporte, onPaseo } = {})
 
   btnPaseo.addEventListener('click', () => fijarPaseo(!paseoActivo, true));
   navSalas.append(btnPaseo);
-  const creditosVistas = el('a', 'oz-view-credits', 'Fotos y licencias de las vistas');
+  const creditosVistas = el('a', 'oz-view-credits', 'Mapa 3D · © OpenStreetMap');
   creditosVistas.href = './valencia/creditos.html';
   creditosVistas.target = '_blank';
   creditosVistas.rel = 'noopener noreferrer';
   creditosVistas.hidden = true;
-  creditosVistas.setAttribute('aria-label', 'Créditos de las fotografías de Valencia');
+  creditosVistas.setAttribute('aria-label', 'Fuentes y licencia del mapa 3D de Valencia');
   raiz.append(navSalas, creditosVistas);
 
   /* ----- Panel de agentes ----- */

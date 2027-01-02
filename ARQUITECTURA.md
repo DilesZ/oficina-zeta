@@ -68,7 +68,7 @@ Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> 
 - `api/eventos.js`: POST con `x-oficina-token` contra `OFICINA_TOKEN` (variable de entorno en Vercel).
 - `db/schema.sql` + `db/sembrar.js`: tablas agentes/proyectos/eventos y siembra desde `estado.json`.
 - Variables en Vercel: `DATABASE_URL` (Neon, proyecto oficina-zeta) y `OFICINA_TOKEN`. Ningún secreto en el repo.
-- `production-snapshot/oficina.js`: la terraza de Valencia se accede desde la puerta del ventanal norte o con la tecla `8`; las vistas usan fotos locales optimizadas del Jardín del Turia y la Ciudad de las Artes y las Ciencias. `production-snapshot/valencia/creditos.html` contiene autores y licencias; el service worker v39 guarda las fotos para uso sin conexión.
+- `production-snapshot/oficina.js`: la terraza de Valencia se accede desde la puerta del ventanal norte o con la tecla `8`; `production-snapshot/valencia-3d.js` monta el exterior tridimensional descrito al final de este documento. El service worker v40 guarda el mapa procesado para uso sin conexión.
 
 ## Qué falta para que sea real de verdad
 
@@ -177,3 +177,15 @@ Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> 
   `node actualizar-tokens.js <semanalUsadoPct> <reiniciaISO>
   <promoMillones> <promoUsadoPct>` (token local `.secreto-token`, nunca
   en el repo). La fecha mostrada dice cuándo se actualizó por última vez.
+
+## Terraza panorámica de Valencia (2027-01-02)
+
+- La oficina exterior se genera como escena Three.js con huellas reales de
+  edificios, calles, agua y zonas verdes de Valencia, consultadas a Overpass
+  y reducidas a un JSON local de 2,8 MB (`production-snapshot/valencia/ciudad-3d.json`).
+- El cauce verde del Turia, la Ciutat de les Arts i les Ciències, el puente
+  Assut de l'Or y el centro histórico usan geometría 3D. La terraza queda a
+  escala de una planta alta; los vehículos circulan por vías principales.
+- El mapa se carga en paralelo al resto de la oficina. `scripts/build_valencia_city.py`
+  reduce una exportación Overpass `out tags geom` para regenerar el asset.
+- Atribución en la propia terraza: © OpenStreetMap contributors, ODbL.
