@@ -185,8 +185,8 @@ function addRoads(root, data, mats) {
   if (lane.p.length) root.add(new THREE.Mesh(geoFrom(lane), mats.lane));
 }
 
-function addTrees(root, data) {
-  const spots = [], random = rng(20271221), maxTrees = 1750;
+function addTrees(root, data, maxTrees = 1750) {
+  const spots = [], random = rng(20271221);
   for (const [poly, kind] of data.p) {
     const a = polyArea(poly); if (a < 700) continue;
     const xs = poly.map(p => p[0]), zs = poly.map(p => p[1]);
@@ -377,10 +377,10 @@ function addTower(root, facade) {
   }
 }
 
-function addTraffic(root, data) {
+function addTraffic(root, data, maxVehicles = 58) {
   const candidates = data.r.filter(r => r[0] >= 3 && r[2].length > 2);
   if (!candidates.length) return () => {};
-  const random = rng(5553), count = Math.min(58, candidates.length * 2);
+  const random = rng(5553), count = Math.min(maxVehicles, candidates.length * 2);
   const bodyMat = new THREE.MeshStandardMaterial({ color: '#bfc6c3', roughness: 0.32, metalness: 0.38, vertexColors: true });
   const glassMat = new THREE.MeshStandardMaterial({ color: '#293d49', roughness: 0.18, metalness: 0.46, vertexColors: true });
   const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(4.2, 1.2, 1.85), bodyMat, count);
@@ -411,10 +411,12 @@ function addTraffic(root, data) {
   };
 }
 
-export async function crearExteriorValencia(scene, { renderer, isDestroyed = () => false } = {}) {
-  const orthoPromise = new THREE.TextureLoader().loadAsync('./valencia/pnoa-valencia.jpg')
+export async function crearExteriorValencia(scene, { renderer, isDestroyed = () => false, modoLigero = false } = {}) {
+  const ortofoto = modoLigero ? './valencia/pnoa-valencia-movil.jpg' : './valencia/pnoa-valencia.jpg';
+  const ciudad = modoLigero ? './valencia/ciudad-3d-lite.json' : './valencia/ciudad-3d.json';
+  const orthoPromise = new THREE.TextureLoader().loadAsync(ortofoto)
     .catch(error => { console.warn('[PNOA] no se pudo cargar la textura del terreno:', error); return null; });
-  const response = await fetch('./valencia/ciudad-3d.json', { cache: 'force-cache' });
+  const response = await fetch(ciudad, { cache: 'force-cache' });
   if (!response.ok) throw new Error(`mapa 3D Valencia: HTTP ${response.status}`);
   const data = await response.json();
   if (isDestroyed()) { orthoPromise.then(map => map?.dispose()); return null; }
@@ -461,17 +463,17 @@ export async function crearExteriorValencia(scene, { renderer, isDestroyed = () 
   addCitySurfaces(root, data, mats);
   addRoads(root, data, mats);
   addCityBuildings(root, data, mats);
-  addTrees(root, data);
+  addTrees(root, data, modoLigero ? 650 : 1750);
   makeLandmarks(root, cityEnvironment);
   addTower(root, new THREE.MeshStandardMaterial({ map: glassMap, roughness: 0.27, metalness: 0.38, envMap: cityEnvironment, envMapIntensity: 0.8 }));
-  const updateTraffic = addTraffic(root, data);
+  const updateTraffic = addTraffic(root, data, modoLigero ? 16 : 58);
   scene.add(root);
 
   orthoPromise.then(map => {
     if (!map) return;
     if (disposed || isDestroyed()) { map.dispose(); return; }
     map.colorSpace = THREE.SRGBColorSpace;
-    if (renderer) map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    if (renderer) map.anisotropy = Math.min(modoLigero ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
     const metresPerLon = 111320 * Math.cos(LAT0 * Math.PI / 180), metresPerLat = 111132;
     const x0 = (ORTHO.west - LON0) * metresPerLon, x1 = (ORTHO.east - LON0) * metresPerLon;
     const z0 = (LAT0 - ORTHO.north) * metresPerLat, z1 = (LAT0 - ORTHO.south) * metresPerLat;

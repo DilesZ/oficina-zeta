@@ -716,18 +716,23 @@ export function iniciarOficina({ canvas, estado, onSeleccion, onConstruccionCamb
   const avisar = (tipo, datos) => { try { if (onSeleccion) onSeleccion(tipo, datos); } catch (e) { /* la UI no debe romper la escena */ } };
 
   const esTactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  // Resolución adaptativa: techo PC 2 / móvil 1,5; si el frame medio pasa de
-  // 22 ms baja en pasos de 0,25 (suelo 1,25 / 1) y sube solo tras dos
-  // ventanas buenas seguidas, para no oscilar. En headless (dpr 1) no actúa.
-  const ratioMax = Math.min(window.devicePixelRatio || 1, esTactil ? 1.5 : 2);
-  const ratioMin = Math.min(ratioMax, esTactil ? 1 : 1.25);
+  const memoriaGB = Number(navigator.deviceMemory) || 0;
+  const nucleosCPU = Number(navigator.hardwareConcurrency) || 0;
+  const guardarDatos = navigator.connection?.saveData === true;
+  // El perfil se elige antes del primer fotograma; la telemetría de FPS tarda
+  // 2,5 s y llegaba demasiado tarde en móviles y portátiles modestos.
+  const modoLigero = esTactil || guardarDatos
+    || (memoriaGB > 0 && memoriaGB <= 4)
+    || (nucleosCPU > 0 && nucleosCPU <= 4);
+  const ratioMax = Math.min(window.devicePixelRatio || 1, modoLigero ? 1 : 1.5);
+  const ratioMin = Math.min(ratioMax, modoLigero ? 0.75 : 1);
   let ratioActual = ratioMax, fpsAprox = 60, nivelLOD = 0;
   const webgpuDisponible = typeof navigator !== 'undefined' && !!navigator.gpu; // sonda: WebGPURenderer exige build TSL; fallback WebGL actual
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  const sombras = !esTactil; // PC: una luz con sombra 2048; móvil sin sombras (sin romperlo)
+  const sombras = !modoLigero; // sin sombras en móvil ni en equipos modestos
   renderer.shadowMap.enabled = sombras;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // se pide en fotograma() cada 6 frames
@@ -738,7 +743,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion, onConstruccionCamb
   scene.fog = new THREE.Fog('#c5d6e5', 2400, 5200);
   const camera = new THREE.PerspectiveCamera(68, 1, 0.08, 5200);
   camera.rotation.order = 'YXZ';
-  const post = crearPost({ renderer, scene, camera, esTactil });
+  const post = crearPost({ renderer, scene, camera, esTactil, calidad: modoLigero ? 'baja' : 'alta' });
   // Entorno PBR procedural (PMREM): reflejos cálidos de ventanal en metal,
   // cristal y barnices sin ningún asset externo. En móvil, intensidad menor.
   let texEntorno = null;
@@ -980,12 +985,8 @@ export function iniciarOficina({ canvas, estado, onSeleccion, onConstruccionCamb
     letrero(nombre, color, -23.94, i < 4 ? 2.55 : 1.85, 3.6 + (i % 4) * 2.35, Math.PI / 2);
   });
 
-  // Ciudad 3D basada en manzanas y calles reales. El asset entra en paralelo
-  // con la oficina para que los agentes y las salas aparezcan sin esperar al mapa.
   let exteriorValencia = null;
-  crearExteriorValencia(scene, { renderer, isDestroyed: () => destruido }).then(exterior => {
-    if (destruido) exterior?.dispose(); else exteriorValencia = exterior;
-  }).catch(error => console.warn('[ciudad 3D] no se pudo cargar Valencia:', error));
+  let cargaExteriorValencia = null;
 
   // ----- paneles funcionales en el open space: tokens y proyectos en curso -----
   const pantallaTokens = crearPantallaTokens(estado.tokens);
@@ -1716,7 +1717,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion, onConstruccionCamb
 
   const colaModelosAgentes = [];
   let cargasModelosAgentes = 0;
-  const maxCargasModelosAgentes = esTactil ? 2 : 4;
+  const maxCargasModelosAgentes = modoLigero ? 2 : 4;
   function instalarModeloAgente(obj, def) {
     const ruta = modeloAgente(obj.datos.id);
     if (!ruta) { instalarVRM(obj, def, true); return; }
@@ -2032,6 +2033,16 @@ export function iniciarOficina({ canvas, estado, onSeleccion, onConstruccionCamb
   const saltar = () => { if (jugador.enSuelo && !transicion && !paseoAuto) { jugador.velY = 7.4; jugador.enSuelo = false; } };
   let paseoAuto = false, indicePaseo = 0, esperaPaseo = 0;
   let transicion = null; // {t, dur, dePos, aPos, deYaw, aYaw, dePitch, aPitch}
+  const cercaVistaExterior = () =>
+    Math.min(24.2 - Math.abs(jugador.pos.x), 16.12 - Math.abs(jugador.pos.z)) <= 5;
+  const cargarVistaExterior = () => {
+    if (cargaExteriorValencia || exteriorValencia || destruido) return;
+    cargaExteriorValencia = crearExteriorValencia(scene, {
+      renderer, isDestroyed: () => destruido, modoLigero,
+    }).then(exterior => {
+      if (destruido) exterior?.dispose(); else exteriorValencia = exterior;
+    }).catch(error => console.warn('[ciudad 3D] no se pudo cargar Valencia:', error));
+  };
   const teclas = new Set();
   const joystickVec = { x: 0, y: 0, activo: false };
 
@@ -2806,7 +2817,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion, onConstruccionCamb
     raf = requestAnimationFrame(fotograma);
     const dt = Math.min(reloj.getDelta(), 0.05);
     const t = reloj.elapsedTime;
-    if (exteriorValencia) exteriorValencia.update(t);
+    const vistaExteriorActiva = cercaVistaExterior();
+    if (vistaExteriorActiva && !exteriorValencia) cargarVistaExterior();
+    if (vistaExteriorActiva) exteriorValencia?.update(t);
 
     if (t > proximoPaseoAgente) lanzarPaseoAgente(t);
     for (const ag of agentes) actualizarAgente(ag, dt, t);
@@ -2888,10 +2901,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion, onConstruccionCamb
     chequeoProximidad(t);
     if (sombras && (contadorFotograma++ % 6 === 0)) renderer.shadowMap.needsUpdate = true;
     post.render();
-    // ventana de 2,5 s para la resolución adaptativa (sin coste por frame)
+    // ventana de 1,2 s para la resolución adaptativa (sin coste por frame)
     const ahoraMs = performance.now();
     acumMs += ahoraMs - ultimoMs; ultimoMs = ahoraMs; acumFrames++;
-    if (acumMs >= 2500 && acumFrames > 4) {
+    if (acumMs >= 1200 && acumFrames > 4) {
       const mediaMs = acumMs / acumFrames;
       fpsAprox = Math.max(1, Math.round(1000 / mediaMs));
       if (mediaMs > 22 && ratioActual > ratioMin) {

@@ -108,7 +108,7 @@ export const POST_DEFECTO = {
 const CALIDADES = {
   alta: { muestras: 4, niveles: 4, smaa: 0.45 },
   media: { muestras: 0, niveles: 3, smaa: 0.6 },
-  baja: { muestras: 0, niveles: 2, smaa: 0 },
+  baja: { muestras: 0, niveles: 1, smaa: 0 },
 };
 
 const VERT = /* glsl */`
