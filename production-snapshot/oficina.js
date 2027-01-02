@@ -1592,7 +1592,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     }
     obj.modeloClipActual = siguiente;
   }
-  const geoProxy = new THREE.BoxGeometry(0.66, 1.85, 0.66);
+  const geoProxy = new THREE.BoxGeometry(0.66, 2.08, 0.66);
   const matProxy = new THREE.MeshBasicMaterial({ visible: false });
 
   // ----- agentes -----
@@ -1855,9 +1855,9 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     const nombreInfo = { c: nc, ctx: nctx, tex: textura(nc) };
     dibujarNombrePersona(nombreInfo, { nombre: nombrePropio, rol: ANIME_PROPIO.nombre }, COLOR_PROPIO);
     const nombre = new THREE.Sprite(new THREE.SpriteMaterial({ map: nombreInfo.tex, transparent: true, depthWrite: false }));
-    nombre.scale.set(1.05, 0.42, 1); nombre.position.y = 2.08; grupo.add(nombre);
+    nombre.scale.set(1.05, 0.42, 1); nombre.position.y = 2.30; grupo.add(nombre);
     const proxy = new THREE.Mesh(geoProxy, matProxy);
-    proxy.position.y = 0.92;
+    proxy.position.y = 1.04;
     proxy.userData.accion = 'espada';
     grupo.add(proxy); clicables.push(proxy);
     grupo.position.set(jugador.pos.x, 0, jugador.pos.z);

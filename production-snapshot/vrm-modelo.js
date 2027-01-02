@@ -144,7 +144,8 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   const raiz = SkeletonUtils.clone(gltf.scene);
 
   // Escala a la altura del personaje; complexión ajusta el ancho.
-  const alturaObjetivo = def.altura ? def.altura
+  const alturaObjetivo = def.nombre === 'Trunks' ? 1.98
+    : def.altura ? def.altura
     : def.complexion === 'pequena' ? 1.58
     : def.femenino ? 1.66 : def.complexion === 'esbelta' ? 1.72 : 1.78;
   const s = alturaObjetivo / (MODELOS[nombreModelo] ? MODELOS[nombreModelo].altura : 1.8);
@@ -179,8 +180,10 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     o.receiveShadow = false;
     const original = o.material;
     const nombreMat = String(original.name || '').toLowerCase();
-    const esCaraTrunks = def.nombre === 'Trunks' && !!o.morphTargetDictionary;
-    const recolorearCaraTrunks = esCaraTrunks && ['iris', 'iris2', 'pupila', 'pelo'].includes(nombreMat);
+    // Los nombres de estos materiales son exclusivos de Trunks salvo "pelo",
+    // que también aparece en sus mechones. No dependas de morphTargetDictionary:
+    // algunos visores no lo conservan en todas las primitivas glTF.
+    const recolorearTrunks = def.nombre === 'Trunks' && ['iris', 'iris2', 'pupila', 'pelo'].includes(nombreMat);
     // El optimizador quitó NORMAL y dejó materiales unlit (pegatina plana):
     // recalcular normales y pasar a toon cel + rim = personaje iluminado.
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
@@ -191,7 +194,7 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
       // COLOR_0 del GLB conserva el naranja original de los ojos y el tono
       // oscuro de las cejas. En estas primitivas faciales se desactiva
       // para que el color de identidad de Trunks sea el que se vea.
-      vertexColors: !!o.geometry.attributes.color && !recolorearCaraTrunks,
+      vertexColors: !!o.geometry.attributes.color && !recolorearTrunks,
       // Trunks combina COLOR_0 con baseColorFactor. Poner blanco aquí
       // eliminaba el color de todos sus materiales y dejaba el avatar blanco.
       color: def.nombre === 'Trunks'
@@ -207,12 +210,12 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     mat.name = original.name;
     // Ojos azules y cejas lavanda de Trunks. El material se selecciona por
     // nombre dentro de la malla facial (que tiene morph targets), no por nodo.
-    if (esCaraTrunks) {
+    if (def.nombre === 'Trunks') {
       if (nombreMat === 'iris') mat.color.set(def.ojos || '#2563eb');
       // iris e iris2 son dos capas de cada ojo. Mantener ambas azules evita
       // que una capa naranja original haga que un ojo parezca de otro color.
       if (nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb');
-      if (nombreMat === 'pupila') mat.color.set('#172554');
+      if (nombreMat === 'pupila') mat.color.set('#1e40af');
       if (nombreMat === 'pelo') mat.color.set('#7869d6');
     }
     materialesClonados.push(mat);
