@@ -135,6 +135,11 @@ Emisión: `node emitir-evento.js tarea <agente> <proyecto> "<tarea>" <progreso> 
   `/api/estado` cada 2 min y late vacío solo a agentes con tarea abierta y
   >6 min sin actividad; supervisor que relanza al trabajador si cae,
   pidfile anti-duplicados, log en `/tmp/oficina-watchdog.log`.
+- **Gojo en Cloudflare** (`worker-entry.js`): cada 5 min lee el estado vivo
+  de Neon, bloquea las tareas con latido perdido o ETA vencida y reasigna
+  cada tarea a un agente declarado en descanso. Si no queda nadie libre, la
+  conserva marcada como pendiente de reasignación. No se asigna desde la foto
+  estática cuando Neon no está disponible.
 - **Salud derivada** en `/api/estado`: por agente `antiguedadSeg`, `salud`
   (`ok|sin-latido|vencido|descanso`), `tareaAbierta`, `estadoDeclarado`,
   `revisionesEta`; raíz `salud` con agentes por proyecto, conteos y
