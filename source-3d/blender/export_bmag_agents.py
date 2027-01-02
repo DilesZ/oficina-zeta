@@ -54,7 +54,7 @@ def image_for(material_name: str, agent_id: str) -> Path | None:
     if material_name == "MECH CLOTHES":
         return TEXTURE_ROOT / agent_id / "mech-clothes.png"
     if material_name == "SCHOOL CLOTHES":
-        return ASSET_DIR / "TEXTURES" / "DIFFUSE" / "SCHOOL DIFFUSE.png"
+        return TEXTURE_ROOT / agent_id / "short-skirt.png"
     filename = per_agent.get(material_name)
     return TEXTURE_ROOT / agent_id / filename if filename else None
 
@@ -205,11 +205,17 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", help="export just one stable agent id")
     parser.add_argument("--outfit", choices=tuple(OUTFIT_OBJECTS), default="city")
+    parser.add_argument("--split-outfits", action="store_true", help="alternate 11 fitted shorts and 11 short-skirt outfits")
     parser.add_argument("--output-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--no-render", action="store_true", help="skip preview PNG rendering")
     parser.add_argument("--draco-level", type=int, default=5)
     args = parser.parse_args(argv)
-    profiles = json.loads(PROFILE_FILE.read_text(encoding="utf-8"))
+    all_profiles = json.loads(PROFILE_FILE.read_text(encoding="utf-8"))
+    outfit_by_id = {
+        profile["id"]: ("mech" if index % 2 == 0 else "school")
+        for index, profile in enumerate(all_profiles)
+    }
+    profiles = all_profiles
     if args.only:
         profiles = [profile for profile in profiles if profile["id"] == args.only]
     if not profiles:
@@ -219,7 +225,7 @@ def main() -> None:
             profile,
             render=not args.no_render,
             draco_level=max(0, min(10, args.draco_level)),
-            outfit=args.outfit,
+            outfit=outfit_by_id[profile["id"]] if args.split_outfits else args.outfit,
             model_dir=args.output_dir,
         )
 

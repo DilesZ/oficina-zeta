@@ -1,9 +1,13 @@
-"""Create per-agent anime skin, hair, eye and mouth textures from b-MAG maps."""
+"""Create per-agent anime face, hair and fashion textures from b-MAG maps."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 from PIL import Image, ImageChops
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 REPO = Path(__file__).resolve().parents[2]
 TEXTURE_DIR = REPO / "source-3d" / "third-party" / "bmag" / "source" / "rigged-update" / "TEXTURES" / "DIFFUSE"
@@ -87,6 +91,43 @@ def recolor_mech_clothes(image: Image.Image, outfit: tuple[int, int, int], accen
     return result
 
 
+def recolor_short_skirt(image: Image.Image, outfit: tuple[int, int, int], accent: tuple[int, int, int], metal: tuple[int, int, int]) -> Image.Image:
+    """Turn the b-MAG pleated silhouette into a dark, tailored fashion look."""
+    source = image.convert("RGB")
+    skirt = tuple(round(outfit[i] * 0.66 + accent[i] * 0.34) for i in range(3))
+    skirt_shadow = tuple(round(v * 0.62) for v in skirt)
+    light_accent = tuple(round(metal[i] * 0.72 + 235 * 0.28) for i in range(3))
+    palette = {
+        (231, 231, 231): outfit,
+        (78, 78, 78): skirt,
+        (54, 52, 48): skirt_shadow,
+        (32, 31, 28): (24, 23, 28),
+        (178, 178, 178): metal,
+        (146, 146, 146): (92, 88, 91),
+        (231, 197, 194): light_accent,
+        (231, 104, 119): accent,
+    }
+    if np is not None:
+        pixels = np.asarray(source, dtype=np.int16)
+        centers = np.asarray(tuple(palette), dtype=np.int16)
+        targets = np.asarray(tuple(palette.values()), dtype=np.uint8)
+        distances = ((pixels[:, :, None, :] - centers[None, None, :, :]) ** 2).sum(axis=3)
+        nearest = distances.argmin(axis=2)
+        closest_distance = np.take_along_axis(distances, nearest[:, :, None], axis=2)[:, :, 0]
+        mapped = targets[nearest]
+        recolored = np.where((closest_distance <= 32 ** 2)[:, :, None], mapped, pixels).astype(np.uint8)
+        return Image.fromarray(recolored)
+
+    centers = tuple(palette)
+    result = Image.new("RGB", source.size)
+    def mapped(pixel: tuple[int, int, int]) -> tuple[int, int, int]:
+        nearest = min(centers, key=lambda color: sum((pixel[i] - color[i]) ** 2 for i in range(3)))
+        distance = sum((pixel[i] - nearest[i]) ** 2 for i in range(3))
+        return palette[nearest] if distance <= 32 ** 2 else pixel
+    result.putdata([mapped(pixel) for pixel in source.getdata()])
+    return result
+
+
 def main() -> None:
     profiles = json.loads(PROFILE_FILE.read_text(encoding="utf-8"))
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -109,6 +150,12 @@ def main() -> None:
             eyes,
             hex_rgb(profile["metal"]),
         )
+        short_skirt = recolor_short_skirt(
+            Image.open(TEXTURE_DIR / "SCHOOL DIFFUSE.png"),
+            hex_rgb(profile["ropa"]),
+            eyes,
+            hex_rgb(profile["metal"]),
+        )
 
         for name, image in (
             ("body", body),
@@ -116,6 +163,7 @@ def main() -> None:
             ("eyes", eye_map),
             ("mouth", mouth_map),
             ("mech-clothes", mech_clothes),
+            ("short-skirt", short_skirt),
         ):
             path = agent_dir / (name + ".png")
             image.save(path, format="PNG", optimize=True)
