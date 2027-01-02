@@ -184,11 +184,12 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     // que también aparece en sus mechones. No dependas de morphTargetDictionary:
     // algunos visores no lo conservan en todas las primitivas glTF.
     const recolorearTrunks = def.nombre === 'Trunks' && ['iris', 'iris2', 'pupila', 'pelo'].includes(nombreMat);
+    const esOjoTrunks = def.nombre === 'Trunks' && ['iris', 'iris2', 'pupila'].includes(nombreMat);
     // El optimizador quitó NORMAL y dejó materiales unlit (pegatina plana):
     // recalcular normales y pasar a toon cel + rim = personaje iluminado.
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
     const esCalca = /FaceBrow|FaceMouth|Eye|FaceEyelash|FaceEyeline/.test(original.name || '');
-    const mat = materialToon({
+    let mat = materialToon({
       map: original.map || null,
       // Pixal3D trae el color por vértice, sin textura: sin esto, blanco.
       // COLOR_0 del GLB conserva el naranja original de los ojos y el tono
@@ -207,6 +208,16 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
       transparent: original.transparent, alphaTest: original.alphaTest || 0,
       side: original.side,
     }, esCalca ? 0 : 0.16);
+    // Los ojos toon quedaban casi negros con la iluminación de la oficina.
+    // Un material básico mantiene el azul visible en ambos ojos y en la pupila.
+    if (esOjoTrunks) {
+      mat.dispose();
+      mat = new THREE.MeshBasicMaterial({
+        color: nombreMat === 'pupila' ? '#1e40af' : '#2b73ff',
+        side: original.side,
+        toneMapped: false,
+      });
+    }
     mat.name = original.name;
     // Ojos azules y cejas lavanda de Trunks. El material se selecciona por
     // nombre dentro de la malla facial (que tiene morph targets), no por nodo.
