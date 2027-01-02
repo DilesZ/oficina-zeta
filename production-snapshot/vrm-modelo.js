@@ -213,7 +213,7 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
       // que una capa naranja original haga que un ojo parezca de otro color.
       if (nombreMat === 'iris2') mat.color.set(def.ojos || '#2563eb');
       if (nombreMat === 'pupila') mat.color.set('#172554');
-      if (nombreMat === 'pelo') mat.color.set(def.pelo || '#9aa7e8');
+      if (nombreMat === 'pelo') mat.color.set('#7869d6');
     }
     materialesClonados.push(mat);
     const destino = heroeV2 ? null : colorParaMaterial(original.name || '', def);
