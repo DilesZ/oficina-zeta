@@ -23,14 +23,14 @@ const MODELOS = {
   chico: { url: new URL('modelos/chico.glb', import.meta.url).href, altura: 1.807 },     // HairSample_Male CC0
   chica: { url: new URL('modelos/chica.glb', import.meta.url).href, altura: 1.668 },     // HairSample_Female CC0
   fumiriya: { url: new URL('modelos/fumiriya.glb', import.meta.url).href, altura: 1.909 }, // Sakurada Fumiriya CC0
-  'trunks-nova.glb': { url: new URL('modelos/trunks-nova.glb', import.meta.url).href, altura: 1.8466 },
+  'trunks-nova-files4.glb': { url: new URL('modelos/trunks-nova-files4.glb', import.meta.url).href, altura: 1.8468 },
 };
 // Camisa+corbata+chaleco y pelo más largo: variedad frente a la sudadera.
 const CON_FUMIRIYA = new Set(['L', 'Levi', 'Sanji', 'Sasuke', 'Kenshin', 'Gojo', 'Vash']);
 // Héroes Blender v2 propios (proporciones adultas, sin paneles): sustituyen
 // a la base VRM+identidad en estos agentes.
 const HEROES_V2 = {
-  Trunks: 'trunks-nova.glb',
+  Trunks: 'trunks-nova-files4.glb',
   Goku: 'heroe-goku-r4-lod.glb', Naruto: 'heroe-naruto-r4-lod.glb',
   Luffy: 'heroe-luffy-r4-lod.glb', Kenshin: 'heroe-kenshin-r4-lod.glb',
   Vash: 'heroe-vash-r4-lod.glb', Yusuke: 'heroe-yusuke-r4-lod.glb',
@@ -260,6 +260,45 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   if (mixerTrunks) for (const [nombre, clip] of clipsTrunks) accionesTrunks.set(nombre, mixerTrunks.clipAction(clip));
   const carasTrunks = [];
   if (mixerTrunks) raiz.traverse(o => { if (o.isMesh && o.morphTargetDictionary) carasTrunks.push(o); });
+  const espadaTrunks = mixerTrunks ? {
+    funda: raiz.getObjectByName('Empunadura'),
+    mano: raiz.getObjectByName('EspadaMano'),
+    huesoMano: raiz.getObjectByName('hand_R'),
+    sobrecarga: raiz.getObjectByName('Sobrecarga'),
+  } : null;
+  if (espadaTrunks) {
+    if (espadaTrunks.mano) espadaTrunks.mano.visible = false;
+    if (espadaTrunks.funda) espadaTrunks.funda.visible = true;
+    if (espadaTrunks.sobrecarga) espadaTrunks.sobrecarga.visible = false;
+  }
+  let corteTrunksEnCurso = false;
+  let estelaTrunks = null, geometriaEstelaTrunks = null, posicionesEstelaTrunks = null;
+  const inicioEstelaTrunks = new THREE.Vector3(), puntaEstelaTrunks = new THREE.Vector3();
+  if (espadaTrunks?.huesoMano) {
+    const n = 10, colores = new Float32Array(n * 6), indices = [];
+    posicionesEstelaTrunks = new Float32Array(n * 6);
+    const tono = new THREE.Color(0x9fe8ff);
+    for (let i = 0; i < n; i++) {
+      const f = 0.7 * (1 - i / (n - 1));
+      tono.clone().multiplyScalar(f * 0.2).toArray(colores, i * 6);
+      tono.clone().multiplyScalar(f).toArray(colores, i * 6 + 3);
+      if (i < n - 1) { const a = i * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    geometriaEstelaTrunks = new THREE.BufferGeometry();
+    geometriaEstelaTrunks.setAttribute('position', new THREE.BufferAttribute(posicionesEstelaTrunks, 3));
+    geometriaEstelaTrunks.setAttribute('color', new THREE.BufferAttribute(colores, 3));
+    geometriaEstelaTrunks.setIndex(indices);
+    const materialEstela = new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, side: THREE.DoubleSide,
+    });
+    estelaTrunks = new THREE.Mesh(geometriaEstelaTrunks, materialEstela);
+    estelaTrunks.frustumCulled = false;
+    estelaTrunks.visible = false;
+    estelaTrunks.renderOrder = 20;
+    raiz.add(estelaTrunks);
+    materialesClonados.push(materialEstela);
+  }
   let clipTrunksActual = null;
   let relojTrunks = 0, parpadeoTrunks = 3, sonrisaTrunks = 0;
   function expresionTrunks(nombre, valor) {
@@ -272,7 +311,7 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     const siguiente = accionesTrunks.get(nombre.toLowerCase());
     if (!siguiente || siguiente === clipTrunksActual) return;
     const anterior = clipTrunksActual;
-    const unaVez = nombre === 'Jump' || nombre === 'Wave';
+    const unaVez = nombre === 'Jump' || nombre === 'Wave' || nombre === 'Corte';
     siguiente.reset();
     siguiente.setLoop(unaVez ? THREE.LoopOnce : THREE.LoopRepeat, unaVez ? 1 : Infinity);
     siguiente.clampWhenFinished = unaVez;
@@ -280,6 +319,40 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
     if (anterior) anterior.crossFadeTo(siguiente, 0.2, true);
     clipTrunksActual = siguiente;
   }
+  function actualizarEspadaTrunks() {
+    if (!espadaTrunks) return;
+    const accionCorte = accionesTrunks.get('corte');
+    const t = corteTrunksEnCurso && accionCorte ? accionCorte.time : -1;
+    const desenfundada = t > 0.28 && t < 1.52;
+    if (espadaTrunks.mano) espadaTrunks.mano.visible = desenfundada;
+    if (espadaTrunks.funda) espadaTrunks.funda.visible = !desenfundada;
+    if (!estelaTrunks || !geometriaEstelaTrunks || !espadaTrunks.huesoMano) return;
+    raiz.updateWorldMatrix(true, true);
+    espadaTrunks.huesoMano.localToWorld(inicioEstelaTrunks.set(-0.044, 0.081, -0.192));
+    espadaTrunks.huesoMano.localToWorld(puntaEstelaTrunks.set(-0.186, 0.148, -0.803));
+    raiz.worldToLocal(inicioEstelaTrunks); raiz.worldToLocal(puntaEstelaTrunks);
+    const cortando = t > 0.45 && t < 1.15;
+    if (cortando && estelaTrunks.visible) posicionesEstelaTrunks.copyWithin(6, 0, posicionesEstelaTrunks.length - 6);
+    else for (let i = 0; i < posicionesEstelaTrunks.length / 6; i++) {
+      inicioEstelaTrunks.toArray(posicionesEstelaTrunks, i * 6);
+      puntaEstelaTrunks.toArray(posicionesEstelaTrunks, i * 6 + 3);
+    }
+    inicioEstelaTrunks.toArray(posicionesEstelaTrunks, 0);
+    puntaEstelaTrunks.toArray(posicionesEstelaTrunks, 3);
+    estelaTrunks.visible = cortando;
+    geometriaEstelaTrunks.attributes.position.needsUpdate = true;
+  }
+  function atacarTrunks() {
+    const accion = accionesTrunks.get('corte');
+    if (!accion || corteTrunksEnCurso) return false;
+    if (clipTrunksActual === accion) clipTrunksActual = null;
+    corteTrunksEnCurso = true;
+    seleccionarClipTrunks('Corte');
+    return true;
+  }
+  if (mixerTrunks) mixerTrunks.addEventListener('finished', e => {
+    if (e.action === accionesTrunks.get('corte')) corteTrunksEnCurso = false;
+  });
   // Capa de identidad propia (pelo 3D, ropa y accesorios genéricos que
   // evocan al personaje sin copiar diseños protegidos).
   const identidad = (heroeV2 || def.sinIdentidad) ? { mallas: 0, dispose() {} } : vestirIdentidad(def, {
@@ -334,13 +407,15 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   //        senalando, hablando, cabezaX/Y/Z (signo procedural), t, fase, salto}
   function animar(pose, dt = 0.016) {
     if (mixerTrunks) {
-      const nombre = pose.saltando ? 'Jump'
+      const nombre = corteTrunksEnCurso ? 'Corte'
+        : pose.saltando ? 'Jump'
         : pose.saludando ? 'Wave'
         : pose.sentado ? 'Sit'
         : pose.caminando > 0.08 ? (pose.velocidad > 4 ? 'Run' : 'Walk')
         : 'Idle';
       seleccionarClipTrunks(nombre);
       mixerTrunks.update(dt);
+      actualizarEspadaTrunks();
       relojTrunks += dt;
       const tParpadeo = relojTrunks - parpadeoTrunks;
       expresionTrunks('Parpadeo', tParpadeo > 0 && tParpadeo < 0.16 ? Math.sin(Math.PI * tParpadeo / 0.16) : 0);
@@ -457,9 +532,11 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   function dispose() {
     personajes--;
     if (mixerTrunks) { mixerTrunks.stopAllAction(); mixerTrunks.uncacheRoot(raiz); }
+    geometriaEstelaTrunks?.dispose();
     identidad.dispose();
     for (const m of materialesClonados) m.dispose(); // geometría/texturas compartidas: no tocar
   }
 
-  return { grupo, animar, dispose, modelo: nombreModelo };
+  return { grupo, animar, dispose, modelo: nombreModelo, atacar: atacarTrunks,
+    get atacando() { return corteTrunksEnCurso; } };
 }

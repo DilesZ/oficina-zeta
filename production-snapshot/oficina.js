@@ -1471,6 +1471,10 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       if (obj.cancelado || destruido) { vrm.dispose(); return; }
       obj.vrm = vrm;
       obj.grupo.add(vrm.grupo);
+      if (obj.accionPendiente && vrm.atacar) {
+        obj.accionPendiente = false;
+        if (vrm.atacar()) obj.atacandoHasta = performance.now() + 2200;
+      }
       obj.proc.visible = false;
       if (obj.insignia) obj.insignia.visible = false;
     }).catch(() => {
@@ -1818,7 +1822,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
 
   // ----- avatar propio (tercera persona, estilo MMO) -----
   // Brazos y piernas con pivote para balancearlos al andar; torso+cabeza
-  // fusionados. No es clicable: los clics lo atraviesan y llegan a las fichas.
+  // fusionados. El clic sobre su cuerpo dispara el corte de espada.
   const COLOR_PROPIO = '#e11d48';
   let nombrePropio = 'Invitado';
   const avatarPropio = (() => {
@@ -1852,10 +1856,14 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     dibujarNombrePersona(nombreInfo, { nombre: nombrePropio, rol: ANIME_PROPIO.nombre }, COLOR_PROPIO);
     const nombre = new THREE.Sprite(new THREE.SpriteMaterial({ map: nombreInfo.tex, transparent: true, depthWrite: false }));
     nombre.scale.set(1.05, 0.42, 1); nombre.position.y = 2.08; grupo.add(nombre);
+    const proxy = new THREE.Mesh(geoProxy, matProxy);
+    proxy.position.y = 0.92;
+    proxy.userData.accion = 'espada';
+    grupo.add(proxy); clicables.push(proxy);
     grupo.position.set(jugador.pos.x, 0, jugador.pos.z);
     grupo.rotation.y = jugador.yaw;
     scene.add(grupo);
-    return { grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, anillo, nombre, nombreInfo, yaw: jugador.yaw, fase: 0, amplitud: 0, proc, vrm: null, cancelado: false, sentado: false, saludandoHasta: 0 };
+    return { grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, anillo, nombre, nombreInfo, proxy, yaw: jugador.yaw, fase: 0, amplitud: 0, proc, vrm: null, cancelado: false, sentado: false, saludandoHasta: 0, atacandoHasta: 0, accionPendiente: false };
   })();
   instalarVRM(avatarPropio, ANIME_PROPIO, true);
 
@@ -2078,7 +2086,18 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     if (golpesProy.length && golpesProy[0].distance < 30) { abrirWebProyecto(); return; }
     const golpes = raycaster.intersectObjects(clicables, false);
     if (golpes.length && golpes[0].distance < 30) {
-      const sel = golpes[0].object.userData.seleccion;
+      const objeto = golpes[0].object;
+      if (objeto.userData.accion === 'espada') {
+        avatarPropio.sentado = false;
+        avatarPropio.saludandoHasta = 0;
+        cancelarPaseo(); transicion = null;
+        teclas.clear(); joystickVec.x = 0; joystickVec.y = 0; joystickVec.activo = false;
+        if (avatarPropio.vrm?.atacar) {
+          if (avatarPropio.vrm.atacar()) avatarPropio.atacandoHasta = performance.now() + 2200;
+        } else avatarPropio.accionPendiente = true;
+        return;
+      }
+      const sel = objeto.userData.seleccion;
       if (sel) avisar(sel.tipo, sel.datos);
     }
   };
@@ -2538,6 +2557,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
       if (teclas.has('KeyA') || teclas.has('ArrowLeft')) ix -= 1;
       if (teclas.has('KeyD') || teclas.has('ArrowRight')) ix += 1;
       ix += joystickVec.x; iz += joystickVec.y;
+      if (performance.now() < avatarPropio.atacandoHasta) ix = iz = 0;
       const magnitud = Math.hypot(ix, iz);
       const corriendo = teclas.has('ShiftLeft') || teclas.has('ShiftRight');
       const velocidad = corriendo ? 5.2 : 3.1;
