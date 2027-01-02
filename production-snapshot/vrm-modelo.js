@@ -181,11 +181,11 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
     o.receiveShadow = false;
     const original = o.material;
     const nombreMat = String(original.name || '').toLowerCase();
-    // Los nombres de estos materiales son exclusivos de Trunks salvo "pelo",
-    // que también aparece en sus mechones. No dependas de morphTargetDictionary:
-    // algunos visores no lo conservan en todas las primitivas glTF.
+    // Los modelos personales comparten estos materiales de ojo; se normalizan
+    // las capas por nombre para que no dependan del color por vértice del GLB.
+    const esModeloPersonal = def.nombre === 'Trunks' || !!modeloAvatar;
+    const esOjoPersonal = esModeloPersonal && ['iris', 'iris2', 'pupila'].includes(nombreMat);
     const recolorearTrunks = def.nombre === 'Trunks' && ['iris', 'iris2', 'pupila', 'pelo'].includes(nombreMat);
-    const esOjoTrunks = def.nombre === 'Trunks' && ['iris', 'iris2', 'pupila'].includes(nombreMat);
     // El optimizador quitó NORMAL y dejó materiales unlit (pegatina plana):
     // recalcular normales y pasar a toon cel + rim = personaje iluminado.
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
@@ -209,13 +209,15 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
       transparent: original.transparent, alphaTest: original.alphaTest || 0,
       side: original.side,
     }, esCalca ? 0 : 0.16);
-    // Los ojos toon quedaban casi negros con la iluminación de la oficina.
-    // Un material básico mantiene el azul visible en ambos ojos y en la pupila.
-    if (esOjoTrunks) {
+    // El sombreado toon y la orientación de caras variaban entre las capas.
+    // Un material básico a dos caras conserva el color de iris en ambos ojos.
+    if (esOjoPersonal) {
       mat.dispose();
       mat = new THREE.MeshBasicMaterial({
-        color: nombreMat === 'pupila' ? '#1e40af' : '#2b73ff',
-        side: original.side,
+        color: nombreMat === 'pupila'
+          ? (def.nombre === 'Trunks' ? '#1e40af' : '#145443')
+          : (def.ojos || '#27a98a'),
+        side: THREE.DoubleSide,
         toneMapped: false,
       });
     }
@@ -256,7 +258,7 @@ export async function crearVRM(def, { sombras = false, movil = false, modeloAvat
     mat.depthTest = true;
     const esCalcaCara = /Eye|Face/.test(original.name || '');
     mat.alphaTest = esCalcaCara ? 0.32 : 0;
-    if (!/Hair/.test(original.name || '')) mat.side = THREE.FrontSide;
+    if (!/Hair/.test(original.name || '') && !esOjoPersonal) mat.side = THREE.FrontSide;
     mat.toneMapped = false; // colores anime vivos, como las pantallas
     o.material = mat;
     // Outline selectivo: silueta legible sin delinear calcas faciales.
