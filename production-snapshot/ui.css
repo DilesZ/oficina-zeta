@@ -383,6 +383,20 @@
 .oz-ui .oz-gojo-agente:hover, .oz-ui .oz-gojo-agente:focus-visible { background: rgba(13,148,136,.34); outline: 1px solid #5eead4; }
 .oz-gojo-mas { color: #99f6e4; font-size: 10px; }
 .oz-gojo-sin-ronda { margin: 7px 0 0; color: var(--oz-muted); font-size: 11px; }
+.oz-gojo-cola { margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(251,191,36,.24); }
+.oz-gojo-cola-titulo { margin: 0 0 5px; color: #fcdca0; font-size: 10px; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
+.oz-gojo-pendiente-lista { max-height: 176px; overflow-y: auto; }
+.oz-ui .oz-gojo-pendiente {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 7px;
+  border: 1px solid transparent; border-radius: 10px; background: rgba(15,23,42,.27);
+  color: var(--oz-text); text-align: left; transition: background .18s ease, border-color .18s ease;
+}
+.oz-gojo-pendiente + .oz-gojo-pendiente { margin-top: 4px; }
+.oz-ui .oz-gojo-pendiente:hover, .oz-ui .oz-gojo-pendiente:focus-visible { background: rgba(120,76,15,.2); border-color: rgba(251,191,36,.4); outline: none; }
+.oz-gojo-pendiente-texto { display: grid; min-width: 0; gap: 1px; }
+.oz-gojo-pendiente-texto strong { color: #fef3c7; font-size: 11px; }
+.oz-gojo-pendiente-motivo { color: #fbbf24; font-size: 10px; }
+.oz-gojo-pendiente-tarea { overflow: hidden; color: var(--oz-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .oz-salud-alertas-primero {
   margin-top: 4px; padding-top: 2px; padding-bottom: 10px;
   border-top: 0; border-bottom: 1px solid rgba(251, 191, 36, 0.35);

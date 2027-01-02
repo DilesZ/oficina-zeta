@@ -451,7 +451,9 @@ export async function crearExteriorValencia(scene, { renderer, isDestroyed = () 
     glass: new THREE.MeshStandardMaterial({ map: glassMap, roughness: 0.3, metalness: 0.45, side: THREE.DoubleSide, vertexColors: true, envMap: cityEnvironment, envMapIntensity: 0.75 }),
     roof: new THREE.MeshStandardMaterial({ map: roofMap, color: '#d0cdc5', roughness: 0.91, side: THREE.DoubleSide, vertexColors: true }),
     park: new THREE.MeshStandardMaterial({ color: '#87946a', roughness: 0.98, side: THREE.DoubleSide, vertexColors: true }),
-    water: new THREE.MeshStandardMaterial({ color: '#7faab0', roughness: 0.13, metalness: 0.28, transparent: true, opacity: 0.87, side: THREE.DoubleSide, vertexColors: true }),
+    water: new THREE.MeshStandardMaterial({ color: '#7faab0', roughness: 0.13, metalness: 0.28,
+      envMap: cityEnvironment, envMapIntensity: 0.9, transparent: true, opacity: 0.87,
+      side: THREE.DoubleSide, vertexColors: true }),
     road: new THREE.MeshStandardMaterial({ color: '#656966', roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }),
     lane: new THREE.MeshStandardMaterial({ color: '#c7bfa5', roughness: 0.85, side: THREE.DoubleSide, vertexColors: true }),
   };

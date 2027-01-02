@@ -753,6 +753,8 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
     const libres = agentes.filter((a) => AGENTES_GOJO.has(a.id) && a.id !== 'orquestador' &&
       a.estado === 'descanso' && !a.tareaAbierta &&
       !String(a.tarea || '').startsWith('Bloqueada por Gojo; pendiente de reasignación'));
+    const tareasPendientes = agentes.filter((a) =>
+      String(a.tarea || '').startsWith('Bloqueada por Gojo; pendiente de reasignación'));
     const rondaTexto = gojo ? String(gojo.tarea || '') : '';
     const ronda = rondaTexto.match(/^Ronda cada 5 min:\s*(\d+) bloqueadas,\s*(\d+) reasignadas,\s*(\d+) pendientes;\s*(\d+) agentes libres\./i);
     return {
@@ -760,7 +762,7 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
       alertas, trabajando, sinLatido, descanso, vencidos,
       porProyecto, ultimaPieza, ultimasPiezas,
       latidoMasRecienteSeg: antiguedades.length ? Math.min(...antiguedades) : null,
-      gojo: gojo ? { agente: gojo, ronda, libres, texto: rondaTexto } : null,
+      gojo: gojo ? { agente: gojo, ronda, libres, tareasPendientes, texto: rondaTexto } : null,
     };
   }
 
@@ -878,6 +880,34 @@ export function montarUI({ contenedor, estado, onTeletransporte, onVista, onPase
           ? 'No hay agentes libres; ' + pendientes + (pendientes === 1
             ? ' tarea sigue pendiente de reasignación.' : ' tareas siguen pendientes de reasignación.')
           : 'No hay agentes libres en este momento.'));
+      }
+      if (s.gojo.tareasPendientes.length) {
+        const cola = el('div', 'oz-gojo-cola');
+        const listaCola = el('div', 'oz-gojo-pendiente-lista');
+        cola.append(el('div', 'oz-gojo-cola-titulo',
+          'Tareas pendientes · ' + s.gojo.tareasPendientes.length));
+        s.gojo.tareasPendientes.forEach((agente) => {
+          const tarea = String(agente.tarea || '');
+          const partes = tarea.match(/^Bloqueada por Gojo; pendiente de reasignación \(([^)]+)\):\s*(.*)$/i);
+          const motivo = partes ? partes[1] : 'pendiente de reasignación';
+          const original = partes ? partes[2] : tarea;
+          const btn = el('button', 'oz-gojo-pendiente');
+          btn.type = 'button';
+          btn.title = original || motivo;
+          const texto = el('span', 'oz-gojo-pendiente-texto');
+          texto.append(
+            el('strong', null, agente.nombre || agente.id),
+            el('span', 'oz-gojo-pendiente-motivo', motivo),
+            el('span', 'oz-gojo-pendiente-tarea', original || 'Sin descripción de tarea')
+          );
+          btn.append(retratoAnime(agente, 'oz-retrato-mini'), texto);
+          btn.setAttribute('aria-label', (agente.nombre || agente.id) +
+            ', tarea bloqueada por Gojo: ' + motivo + '. Abrir ficha del agente.');
+          btn.addEventListener('click', () => abrirFicha('agente', agente));
+          listaCola.append(btn);
+        });
+        cola.append(listaCola);
+        rondaGojo.append(cola);
       }
       saludDetalle.append(rondaGojo);
     }
