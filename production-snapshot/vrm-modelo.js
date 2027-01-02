@@ -184,8 +184,12 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
       map: original.map || null,
       // Pixal3D trae el color por vértice, sin textura: sin esto, blanco.
       vertexColors: !!o.geometry.attributes.color,
-      color: o.geometry.attributes.color ? new THREE.Color('#ffffff')
-        : original.color ? original.color.clone() : new THREE.Color('#ffffff'),
+      // Trunks combina COLOR_0 con baseColorFactor. Poner blanco aquí
+      // eliminaba el color de todos sus materiales y dejaba el avatar blanco.
+      color: def.nombre === 'Trunks'
+        ? (original.color ? original.color.clone() : new THREE.Color('#ffffff'))
+        : o.geometry.attributes.color ? new THREE.Color('#ffffff')
+          : original.color ? original.color.clone() : new THREE.Color('#ffffff'),
       emissive: original.emissive ? original.emissive.clone() : undefined,
       emissiveMap: original.emissiveMap || null,
       emissiveIntensity: original.emissiveIntensity ?? 1,
