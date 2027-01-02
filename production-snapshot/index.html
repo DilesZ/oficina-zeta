@@ -40,15 +40,18 @@
 <div id="cargando" role="status" aria-label="Abriendo la oficina"><div class="logo" aria-hidden="true">Z</div><div class="titulo">Oficina Zeta</div><div class="sub">Abriendo la oficina y despertando a los agentes…</div><div class="aro" aria-hidden="true"></div></div>
 <script type="module">
 // Todo en paralelo: motor 3D, UI y datos a la vez, sin esperas en cadena.
-const [{ iniciarOficina }, { montarUI }, { cargarEstado, vigilarEstado, estadoCacheado }, { montarSocial }, { montarDepartamentos }] =
-  await Promise.all([import('./oficina.js'), import('./ui.js'), import('./datos.js'), import('./social.js'), import('./departamentos.js')]);
+const [{ iniciarOficina }, { montarUI }, { cargarEstado, vigilarEstado, estadoCacheado }, { montarSocial }, { montarDepartamentos }, { elegirAvatar }] =
+  await Promise.all([import('./oficina.js'), import('./ui.js'), import('./datos.js'), import('./social.js'), import('./departamentos.js'), import('./seleccion.js')]);
+const avatarSeleccionPromise = elegirAvatar();
 // Pintado inmediato con el último estado conocido; la red refresca detrás.
 let estado = estadoCacheado();
 if (!estado) ({ estado } = await cargarEstado());
+const avatarSeleccionado = await avatarSeleccionPromise;
 let ui;
 const oficina = iniciarOficina({
   canvas: document.getElementById('escena'),
   estado,
+  avatarSeleccionado,
   onSeleccion: (tipo, datos) => ui && ui.abrirFicha(tipo, datos),
 });
 ui = montarUI({

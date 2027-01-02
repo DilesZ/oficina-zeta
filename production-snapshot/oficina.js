@@ -701,7 +701,7 @@ const SALAS = {
   'terraza': { pos: [-18.1, -22.1], yaw: 0, pitch: -0.12 },
 };
 
-export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
+export function iniciarOficina({ canvas, estado, onSeleccion, avatarSeleccionado = null } = {}) {
   estado = estado || {};
   const ROSTER = new Set(['zeta','graficos-3d','curriculo','qa','musica','datos','interfaz','publicacion','zona-medio','zona-ingles','personajes','dominio','rendimiento','accesibilidad','game-feel','eso','orquestador']);
   const soloRoster = lista => (lista || []).filter(a => ROSTER.has(a.id)).sort((a, b) => (a.mesa ?? 99) - (b.mesa ?? 99));
@@ -1462,12 +1462,12 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     obj.piernaL.add(piernaAnime(obj.def, -1, 0.6).construir(matVC, false));
     obj.piernaR.add(piernaAnime(obj.def, 1, 0.6).construir(matVC, false));
   }
-  function instalarVRM(obj, def, ocultarMientrasCarga = false) {
+  function instalarVRM(obj, def, ocultarMientrasCarga = false, modeloAvatar = null) {
     if (ocultarMientrasCarga) {
       obj.proc.visible = false;
       if (obj.insignia) obj.insignia.visible = false;
     }
-    crearVRM(def, { sombras, movil: esTactil }).then(vrm => {
+    crearVRM(def, { sombras, movil: esTactil, modeloAvatar }).then(vrm => {
       if (obj.cancelado || destruido) { vrm.dispose(); return; }
       obj.vrm = vrm;
       obj.grupo.add(vrm.grupo);
@@ -1825,11 +1825,20 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
   // fusionados. El clic sobre su cuerpo dispara el corte de espada.
   const COLOR_PROPIO = '#e11d48';
   let nombrePropio = 'Invitado';
+  const defAvatarPropio = avatarSeleccionado?.genero === 'femenino'
+    ? {
+        ...ANIME_PROPIO,
+        nombre: 'Nova', femenino: true, altura: 1.84,
+        pelo: '#9b5368', peloBrillo: '#f080a4', ojos: '#27a98a',
+        torso: '#2563eb', acento: '#22d3ee', piernas: '#343846',
+        calzado: '#e84f78', manga: '#2563eb', extra: 'chaqueta',
+      }
+    : ANIME_PROPIO;
   const avatarPropio = (() => {
     const grupo = new THREE.Group();
     const proc = new THREE.Group(); grupo.add(proc);
     const cuerpo = new THREE.Group(); proc.add(cuerpo);
-    const def = ANIME_PROPIO; // David entra como Trunks
+    const def = defAvatarPropio;
     cuerpo.add(torsoAnime(def).construir(matPersona, sombras));
     const cabeza = new THREE.Group(); cabeza.position.y = 1.46; cuerpo.add(cabeza);
     cabeza.add(cabezaAnime(def).construir(matPersona, sombras));
@@ -1853,7 +1862,7 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     // nombre de usuario flotante sobre la cabeza
     const [nc, nctx] = lienzo(320, 128);
     const nombreInfo = { c: nc, ctx: nctx, tex: textura(nc) };
-    dibujarNombrePersona(nombreInfo, { nombre: nombrePropio, rol: ANIME_PROPIO.nombre }, COLOR_PROPIO);
+    dibujarNombrePersona(nombreInfo, { nombre: nombrePropio, rol: defAvatarPropio.nombre }, COLOR_PROPIO);
     const nombre = new THREE.Sprite(new THREE.SpriteMaterial({ map: nombreInfo.tex, transparent: true, depthWrite: false }));
     nombre.scale.set(1.05, 0.42, 1); nombre.position.y = 2.30; grupo.add(nombre);
     const proxy = new THREE.Mesh(geoProxy, matProxy);
@@ -1865,14 +1874,14 @@ export function iniciarOficina({ canvas, estado, onSeleccion } = {}) {
     scene.add(grupo);
     return { grupo, cuerpo, cabeza, brazoL, brazoR, piernaL, piernaR, anillo, nombre, nombreInfo, proxy, yaw: jugador.yaw, fase: 0, amplitud: 0, proc, vrm: null, cancelado: false, sentado: false, saludandoHasta: 0, atacandoHasta: 0, accionPendiente: false };
   })();
-  instalarVRM(avatarPropio, ANIME_PROPIO, true);
+  instalarVRM(avatarPropio, defAvatarPropio, true, avatarSeleccionado?.modelo || null);
 
   function setNombrePropio(nombre, estado) {
     const limpio = String(nombre || '').trim();
     nombrePropio = limpio || 'Invitado';
     const e = estado || {};
     dibujarNombrePersona(avatarPropio.nombreInfo, {
-      nombre: nombrePropio, rol: ANIME_PROPIO.nombre,
+      nombre: nombrePropio, rol: defAvatarPropio.nombre,
       micro: e.micro, hablando: !!e.hablando,
     }, COLOR_PROPIO);
   }

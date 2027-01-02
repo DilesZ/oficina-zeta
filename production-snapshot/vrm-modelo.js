@@ -23,6 +23,7 @@ const MODELOS = {
   chico: { url: new URL('modelos/chico.glb', import.meta.url).href, altura: 1.807 },     // HairSample_Male CC0
   chica: { url: new URL('modelos/chica.glb', import.meta.url).href, altura: 1.668 },     // HairSample_Female CC0
   fumiriya: { url: new URL('modelos/fumiriya.glb', import.meta.url).href, altura: 1.909 }, // Sakurada Fumiriya CC0
+  'nova-chica.glb': { url: new URL('modelos/nova-chica.glb', import.meta.url).href, altura: 1.8468 },
   'trunks-nova-files4.glb': { url: new URL('modelos/trunks-nova-files4.glb', import.meta.url).href, altura: 1.8468 },
 };
 // Camisa+corbata+chaleco y pelo más largo: variedad frente a la sudadera.
@@ -137,9 +138,9 @@ const _q2 = new THREE.Quaternion();
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export async function crearVRM(def, { sombras = false, movil = false } = {}) {
-  const heroeV2 = HEROES_V2[def.nombre] || null;
-  const nombreModelo = heroeV2 || modeloParaDef(def);
+export async function crearVRM(def, { sombras = false, movil = false, modeloAvatar = null } = {}) {
+  const heroeV2 = modeloAvatar || HEROES_V2[def.nombre] || null;
+  const nombreModelo = modeloAvatar || heroeV2 || modeloParaDef(def);
   const gltf = await cargarModelo(nombreModelo);
   const raiz = SkeletonUtils.clone(gltf.scene);
 
@@ -154,7 +155,7 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   grupo.scale.set(s * ancho, s, s * ancho);
   // El GLB de Trunks usa +Z como frente (igual que su helper avatar.js).
   // La oficina orienta el avatar suponiendo que el frente local es -Z.
-  if (def.nombre === 'Trunks') raiz.rotation.y = Math.PI;
+  if (def.nombre === 'Trunks' || modeloAvatar) raiz.rotation.y = Math.PI;
   grupo.add(raiz);
 
   const materialesClonados = [];
@@ -198,7 +199,7 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
       vertexColors: !!o.geometry.attributes.color && !recolorearTrunks,
       // Trunks combina COLOR_0 con baseColorFactor. Poner blanco aquí
       // eliminaba el color de todos sus materiales y dejaba el avatar blanco.
-      color: def.nombre === 'Trunks'
+      color: (def.nombre === 'Trunks' || modeloAvatar)
         ? (original.color ? original.color.clone() : new THREE.Color('#ffffff'))
         : o.geometry.attributes.color ? new THREE.Color('#ffffff')
           : original.color ? original.color.clone() : new THREE.Color('#ffffff'),
@@ -283,7 +284,7 @@ export async function crearVRM(def, { sombras = false, movil = false } = {}) {
   const reposo = {};
   for (const [k, b] of Object.entries(H)) if (b) reposo[k] = b.quaternion.clone();
   const hipsReposo = H.hips.position.clone();
-  const clipsTrunks = def.nombre === 'Trunks' && gltf.animations?.length
+  const clipsTrunks = (def.nombre === 'Trunks' || modeloAvatar) && gltf.animations?.length
     ? new Map(gltf.animations.map(clip => [clip.name.toLowerCase(), clip])) : null;
   const mixerTrunks = clipsTrunks ? new THREE.AnimationMixer(raiz) : null;
   const accionesTrunks = new Map();

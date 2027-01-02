@@ -1566,7 +1566,90 @@
 
 /* ---------- Movimiento reducido y contraste ---------- */
 
+.oz-eleccion-avatar {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  color: #f7f5ff;
+  background: radial-gradient(80% 70% at 50% 0%, rgba(86, 62, 166, .68), transparent 68%),
+    rgba(8, 10, 23, .94);
+  backdrop-filter: blur(14px);
+}
+.oz-eleccion-avatar__panel {
+  width: min(760px, 100%);
+  text-align: center;
+}
+.oz-eleccion-avatar__panel h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 5vw, 2.45rem);
+  line-height: 1.1;
+  letter-spacing: -.035em;
+}
+.oz-eleccion-avatar__ayuda {
+  max-width: 520px;
+  margin: 10px auto 22px;
+  color: #c9c4e6;
+  font-size: .98rem;
+}
+.oz-eleccion-avatar__opciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.oz-eleccion-avatar__opcion {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  padding: 12px 12px 15px;
+  border: 2px solid rgba(167, 139, 250, .28);
+  border-radius: 22px;
+  color: #fff;
+  background: linear-gradient(155deg, rgba(42, 39, 73, .98), rgba(20, 25, 45, .98));
+  font: inherit;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.oz-eleccion-avatar__opcion:hover,
+.oz-eleccion-avatar__opcion:focus-visible,
+.oz-eleccion-avatar__opcion[aria-pressed="true"] {
+  transform: translateY(-3px);
+  border-color: #42dafa;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, .15), 0 16px 38px rgba(3, 10, 34, .42);
+  outline: none;
+}
+.oz-eleccion-avatar__opcion img {
+  width: 100%;
+  height: min(47vh, 390px);
+  object-fit: contain;
+  object-position: center bottom;
+  user-select: none;
+}
+.oz-eleccion-avatar__opcion strong {
+  margin-top: 3px;
+  font-size: 1.3rem;
+}
+.oz-eleccion-avatar__opcion span {
+  color: #bcb8d8;
+  font-size: .9rem;
+}
+
+@media (max-width: 480px) {
+  .oz-eleccion-avatar__ayuda { margin-bottom: 14px; font-size: .88rem; }
+  .oz-eleccion-avatar__opciones { gap: 10px; }
+  .oz-eleccion-avatar__opcion { padding: 8px 8px 12px; border-radius: 16px; }
+  .oz-eleccion-avatar__opcion img { height: min(42vh, 300px); }
+  .oz-eleccion-avatar__opcion strong { font-size: 1.1rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .oz-eleccion-avatar__opcion { transition: none; }
   .oz-ui *,
   .oz-ui *::before,
   .oz-ui *::after {
